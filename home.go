@@ -33,6 +33,31 @@ func within(path, dir string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// relPath is filepath.Rel that also knows a folder under its other name: Windows has short names (C:\Users\RUNNER~1), and git and
+// Claude do not always write a path the same way. Only when the path seems to be outside are the real names compared.
+func relPath(dir, path string) (string, error) {
+	rel, err := filepath.Rel(dir, path)
+	if err == nil && within(path, dir) {
+		return rel, nil
+	}
+	if realDir, realFile := realPath(dir), realPath(path); within(realFile, realDir) {
+		return filepath.Rel(realDir, realFile)
+	}
+	return rel, err
+}
+
+// realPath follows links and writes short names out; of a path that does not exist, the part that does.
+func realPath(path string) string {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		return real
+	}
+	up := filepath.Dir(path)
+	if up == path {
+		return path
+	}
+	return filepath.Join(realPath(up), filepath.Base(path))
+}
+
 // dataHome turns the -data value into an absolute path: a relative one is taken from the program's folder.
 func dataHome(base, value string) string {
 	if filepath.IsAbs(value) {

@@ -252,7 +252,7 @@ func (s *Store) importModels(board string, ops []Op) error {
 			abs = filepath.Join(root, abs)
 		}
 		abs = filepath.Clean(abs)
-		rel, err := filepath.Rel(root, abs)
+		rel, err := relPath(root, abs)
 		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return fmt.Errorf("model: %s is outside the project's code folder (%s)", path, root)
 		}

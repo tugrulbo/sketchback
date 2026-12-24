@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketchback: draw with Claude</title>
+<meta name="description" content="A drawing board you share with Claude. You sketch, Claude reads the board and answers by drawing on it. Free, open source, for Windows.">
+<meta property="og:title" content="Sketchback">
+<meta property="og:description" content="You sketch, Claude sketches back. A drawing board and a memory you share with Claude.">
+<meta property="og:image" content="https://tugrulbo.github.io/sketchback/site/pencil.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%239c36b5'/%3E%3Cpath d='M8 21C11 9 16 9 16 16s6 7 8-5' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1e1e1e;--soft:#55505a;--orchid:#eebefa;--claude:#862e9c;--plum:#2f0b3a;--sun:#ffd43b;--ok:#2b8a3e;--line:#d9d3dc}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+h1,h2,.logo{font-family:"Shantell Sans","Segoe Print","Comic Sans MS",cursive;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5vw,60px);font-weight:700}
+h2{font-size:clamp(30px,3.6vw,44px);font-weight:700}
+h3{font-size:19px;line-height:1.3;margin:0 0 4px}
+p{margin:0;max-width:66ch}
+a{color:inherit;text-underline-offset:3px}
+img{display:block;max-width:100%;height:auto}
+code,pre{font-family:"Cascadia Code",Consolas,ui-monospace,monospace;font-size:.9em}
+code{overflow-wrap:anywhere}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #1971c2;outline-offset:2px}
+.band{padding:clamp(48px,7vw,104px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.lead{font-size:clamp(18px,1.6vw,21px);margin-top:16px}
+.dots{background:#fff radial-gradient(#cfc8d3 1.3px,transparent 1.5px) 0 0/26px 26px}
+.board{border:2px solid var(--ink);border-radius:14px;overflow:hidden}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:12px;border:2px solid var(--ink);background:#fff;font-weight:600;text-decoration:none}
+.btn.main{background:var(--ink);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+
+.hero{background:var(--orchid);padding:0 max(5vw,16px) clamp(40px,5vw,72px)}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;padding:16px 0}
+nav a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-size:16px}
+nav a:hover{text-decoration:underline}
+.logo{font-size:26px;font-weight:700;margin-right:auto}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,4vw,64px);align-items:center;padding-top:clamp(12px,2vw,32px)}
+.top .row{margin-top:26px}
+.small{font-size:15px;margin-top:16px;color:#4a3350}
+
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.steps button{min-height:48px;padding:6px 8px;border:2px solid transparent;border-radius:12px;background:#f9e8fd;font-weight:600;font-size:15px;line-height:1.2}
+.steps button[aria-pressed=true]{background:#fff;border-color:var(--ink)}
+.stage{position:relative;aspect-ratio:858/590}
+.stage img{position:absolute;inset:0;width:100%;transition:opacity .35s}
+.say{min-height:3.1em;margin-top:12px;max-width:none}
+.pick{position:absolute;display:flex;gap:6px;transform:translate(-50%,0)}
+.pick button{width:44px;height:44px;border-radius:12px;border:2px solid;background:#fff;font-size:19px;font-weight:700;line-height:1}
+.yes{color:var(--ok)}.no{color:#c92a2a}
+.card{position:absolute;right:2.2%;bottom:4%;width:min(56%,350px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #2f0b3a26;padding:14px 16px;font-size:15px;line-height:1.4}
+.card b{color:var(--claude)}
+.card ul{margin:8px 0;padding:0;list-style:none}
+.card li{background:#f8f0fc;border-radius:7px;padding:5px 9px;margin-top:4px}
+.card .ask{color:#c2410c;background:none;padding:2px 0}
+[hidden]{display:none!important}
+
+.split{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(24px,4vw,64px);align-items:center}
+.asks{display:grid;gap:8px;margin-top:26px}
+.asks button{text-align:left;padding:12px 16px;min-height:48px;border-radius:12px;border:2px solid var(--line);background:#fff;line-height:1.35}
+.asks button small{display:block;font-size:14px;color:var(--soft)}
+.asks button[aria-pressed=true]{border-color:var(--claude);background:#f8f0fc}
+.show{display:grid;place-items:center;height:clamp(300px,46vw,600px);padding:clamp(12px,2.4vw,32px)}
+.show img{max-height:100%;width:100%;height:100%;object-fit:contain}
+
+.pen{background:var(--sun)}
+.pad{position:relative;height:clamp(300px,38vw,460px);touch-action:none;cursor:crosshair}
+.pad svg{position:absolute;inset:0;width:100%;height:100%}
+.pad p{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#6b6470;pointer-events:none;max-width:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.bar .btn{min-height:44px;padding:0 16px}
+
+.brain{background:var(--plum);color:#fbeeff}
+.brain .board{border-color:var(--orchid);padding:clamp(10px,2vw,24px)}
+.keys{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:12px;font-size:15px}
+.keys span::before{content:"";display:inline-block;width:26px;border-top:3px solid var(--c);vertical-align:middle;margin-right:8px}
+.keys .dash::before{border-top-style:dashed}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:clamp(32px,4vw,56px)}
+.facts p{font-size:16px}
+.brain .facts p{color:#e6cfee}
+.plain .facts p{color:var(--soft)}
+
+.shot{margin-top:32px}
+.shot img{width:100%}
+.built{background:#f8f0fc}
+.wide{overflow-x:auto;padding:clamp(12px,2vw,28px);margin-top:28px}
+.wide img{min-width:760px;width:100%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,4vw,64px);margin-top:32px}
+
+.install{background:var(--orchid)}
+ol{margin:32px 0 0;padding:0;list-style:none;display:grid;gap:26px}
+ol>li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:10px clamp(24px,4vw,64px)}
+.cmd{position:relative;background:var(--ink);color:#fff;border-radius:12px;align-self:start}
+.cmd pre{margin:0;padding:16px 84px 16px 18px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+.cmd button{position:absolute;top:8px;right:8px;min-height:44px;padding:0 12px;border-radius:9px;border:1px solid #777;background:#333;color:#fff;font-size:14px}
+dl{margin:28px 0 0;display:grid;gap:0}
+dl div{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:4px clamp(24px,4vw,64px);padding:18px 0;border-top:2px solid var(--ink)}
+dt{font-weight:700}dd{margin:0;max-width:66ch}
+footer{background:var(--plum);color:#fbeeff;padding:36px max(5vw,16px)}
+footer .in{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center}
+footer a{min-height:44px;display:inline-flex;align-items:center}
+footer p{font-size:15px;color:#e6cfee;flex-basis:100%}
+
+@media(max-width:980px){.top,.split{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+nav a:not(.logo):not(.keep){display:none}
+.steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stage{aspect-ratio:auto;padding-bottom:54px}.stage img:first-child{position:static}
+.card{position:static;width:auto;margin:0 10px 12px}
+.pick{top:auto!important;bottom:6px}.pick[data-for=sorry]{left:84%!important}
+.facts,.two,ol>li,dl div{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+ <div class="in">
+  <nav aria-label="Page">
+   <span class="logo">Sketchback</span>
+   <a href="#draws">What it draws</a><a href="#brain">The brain</a><a href="#code">Your code</a><a class="keep" href="#install">Install</a><a class="keep" href="https://github.com/tugrulbo/sketchback">GitHub</a>
+  </nav>
+  <div class="top">
+   <div>
+    <h1>You sketch, Claude sketches back</h1>
+    <p class="lead">Sketchback is a drawing board you share with Claude. Draw an idea, however rough. Claude reads the board, says what it understood, and answers by drawing on it.</p>
+    <div class="row"><a class="btn main" href="#install">Install it</a><a class="btn" href="https://github.com/tugrulbo/sketchback">See the code</a></div>
+    <p class="small">Free and open source (MIT). For Windows 10 and 11, with Claude Code or an Anthropic API key.</p>
+   </div>
+   <div>
+    <div class="steps" id="steps" role="group" aria-label="One round on the board">
+     <button aria-pressed="false">You draw</button><button aria-pressed="false">Claude reads it</button><button aria-pressed="true">Claude sketches back</button><button aria-pressed="false">You keep it</button>
+    </div>
+    <div class="board dots">
+     <div class="stage" id="stage">
+      <img src="site/loop-you.svg" width="858" height="528" alt="Your drawing: an arrow from Cart to Payment to Shipping">
+      <img src="site/loop-note.svg" width="858" height="528" alt="Your note: two people buy the last lamp. Who gets it?">
+      <img id="s-stock" src="site/loop-stock.svg" width="858" height="528" alt="Claude's suggestion: Payment reserves the Stock" style="opacity:.42">
+      <img id="s-sorry" src="site/loop-sorry.svg" width="858" height="528" alt="Claude's suggestion: if none is left, offer another colour" style="opacity:.42">
+      <div class="pick" data-for="stock" style="left:50%;top:86.5%"><button class="yes" aria-label="Accept the stock">✓</button><button class="no" aria-label="Throw the stock away">✕</button></div>
+      <div class="pick" data-for="sorry" style="left:87.5%;top:86.5%"><button class="yes" aria-label="Accept the other colour">✓</button><button class="no" aria-label="Throw the other colour away">✕</button></div>
+      <div class="card" id="read" hidden><b>How I read it</b><ul><li>Paying starts the shipping</li><li>The last lamp can be sold twice</li><li class="ask">Not sure: how long may a cart hold the last lamp?</li></ul><button class="btn" id="correct" style="min-height:44px;background:#2b8a3e;border-color:#2b8a3e;color:#fff">✓ Correct</button></div>
+     </div>
+    </div>
+    <p class="say" id="say" aria-live="polite">Faint lines are Claude's suggestions. Accept or throw away each one: try it.</p>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main>
+<section class="band" id="draws">
+ <div class="in split">
+  <div>
+   <h2>Ask in words, get a drawing</h2>
+   <p class="lead">Claude gives the content, Sketchback does the layout, so boxes line up and arrows stay clear of them. Everything stays editable. These five came out of the app as you see them.</p>
+   <div class="asks" id="asks"></div>
+  </div>
+  <div class="board dots show"><img id="shown" src="site/sequence.svg" alt=""></div>
+ </div>
+</section>
+
+<section class="band pen">
+ <div class="in split">
+  <div>
+   <h2>Rough lines are fine</h2>
+   <p class="lead">Draw a box, a circle, a diamond, a triangle or an arrow, and hold still at the end. The line turns into a real shape. The page follows the same rules as the app.</p>
+   <p style="margin-top:14px">In the app, an arrow that ends at a box is tied to it and follows when you move the box.</p>
+  </div>
+  <div>
+   <div class="board dots pad" id="pad"><svg id="ink" aria-label="Drawing area"></svg><p id="hint">Draw here with the mouse or a finger.<br>Hold still for half a second before you let go.</p></div>
+   <div class="bar"><button class="btn" id="undo">Undo</button><button class="btn" id="clear">Clear</button><span id="found" aria-live="polite"></span></div>
+  </div>
+ </div>
+</section>
+
+<section class="band brain" id="brain">
+ <div class="in">
+  <div class="split">
+   <div>
+    <h2>It remembers what you decided</h2>
+    <p class="lead">When a board is done, Claude maps it: decisions, open questions, and how things are linked. All boards of all projects feed one brain, and Claude reads it before new work starts.</p>
+   </div>
+   <div>
+    <div class="board" style="background:#fff"><img src="site/knowledge.svg" width="730" height="343" alt="Knowledge map of a web shop: Cart leads to Payment, Payment starts Shipping and reserves Stock, Order contains Product" style="width:100%"></div>
+    <div class="keys"><span style="--c:#74c0fc">you drew it</span><span style="--c:#8ce99a">you confirmed it</span><span class="dash" style="--c:#ced4da">Claude read it, not confirmed</span></div>
+   </div>
+  </div>
+  <div class="facts">
+   <div><h3>Every link has its proof</h3><p>Click one and you see where on which board it was drawn.</p></div>
+   <div><h3>Contradictions come up</h3><p>If a new board disagrees with an old decision, you choose which one holds.</p></div>
+   <div><h3>It asks you too</h3><p>Short recall questions after 1, 3, 7 and more days, so you remember your own decisions.</p></div>
+   <div><h3>Rules only with your yes</h3><p>“Red means it should go.” Claude may propose a rule; it holds once you approve it.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band plain" id="code">
+ <div class="in">
+  <h2>From the plan to the lines of code</h2>
+  <p class="lead">Link a board to a code folder and it opens as a project: files, board, editor and timeline side by side. Here Sketchback shows its own code.</p>
+  <div class="board shot"><a href="site/project.png"><img src="site/project.png" width="1700" height="900" loading="lazy" alt="The project area: file list on the left, a plan in the middle, the linked code beside it and the timeline on the right"></a></div>
+  <div class="facts">
+   <div><h3>Plan first</h3><p>For larger work Claude draws the plan and waits. You approve, correct, or pick one of several designs.</p></div>
+   <div><h3>Boxes know their code</h3><p>A box points to lines in a file and says so when that code moved or changed.</p></div>
+   <div><h3>What I did</h3><p>When the work is done, every changed file is on the board with the reason for the change.</p></div>
+   <div><h3>Go back in time</h3><p>The timeline shows drawings, steps and commits, and the board as it was at that moment.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band built">
+ <div class="in">
+  <h2>What runs where</h2>
+  <p class="lead">Two small programs on your computer, no browser and no account of its own. Of course this diagram is from Sketchback too.</p>
+  <div class="board wide" style="background:#fff" tabindex="0" role="region" aria-label="Diagram, scrolls sideways"><img src="site/built.svg" alt="You draw in the window; the window talks to the server; the server keeps the data folder and offers tools to Claude Code; Claude Code sends your question to Claude at Anthropic"></div>
+  <div class="two">
+   <div><h3>Stays on your computer</h3><p>Boards, brain, pictures and settings: plain JSON files in one folder. The server only answers this computer and refuses requests from web pages.</p></div>
+   <div><h3>Leaves your computer</h3><p>What you ask Claude, with the parts of the board and brain it needs. And, when Claude draws research with sources, a visit to each source page to check the quote.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band install" id="install">
+ <div class="in">
+  <h2>Install</h2>
+  <p class="lead">You need Windows 10 or 11, <a href="https://claude.com/claude-code">Claude Code</a> signed in, and <a href="https://go.dev/dl/">Go</a> 1.27.5 or newer to build it. If the <a href="https://github.com/tugrulbo/sketchback/releases">releases page</a> has a zip, unpack that and go straight to “Install”.</p>
+  <ol>
+   <li><div><h3>Get the code</h3><p>Into a folder that will stay there: the program runs from it and keeps your boards in it.</p></div>
+    <div class="cmd"><pre>git clone https://github.com/tugrulbo/sketchback.git
+cd sketchback</pre></div></li>
+   <li><div><h3>Build the two programs</h3><p>The server and its window.</p></div>
+    <div class="cmd"><pre>go build -trimpath -ldflags "-s -w" -o sketchback.exe .
+go build -C native -trimpath -ldflags "-s -w -H windowsgui" -o sketchback-window.exe .</pre></div></li>
+   <li><div><h3>Install</h3><p>Adds shortcuts, connects Claude Code in every project and adds the two plugins below. It prints each step.</p></div>
+    <div class="cmd"><pre>.\sketchback.exe install</pre></div></li>
+   <li><div><h3>Say the first sentence</h3><p>In a new Claude Code chat, in any project.</p></div>
+    <div class="cmd"><pre>/canvas draw how this repository works</pre></div></li>
+  </ol>
+  <dl>
+   <div><dt>Two plugins come with it</dt><dd><a href="https://github.com/obra/superpowers">Superpowers</a> (MIT) teaches Claude to think, plan and test first. <a href="https://github.com/mksglu/context-mode">Context Mode</a> (Elastic License 2.0, needs Node.js 24.15 or newer) keeps long outputs out of its context. They are other people's work, fetched by Claude Code from their own sources. To leave them out: <code>.\sketchback.exe install --no-plugins</code></dd></div>
+   <div><dt>What does it cost?</dt><dd>Sketchback is free. Claude is not part of it: you use your own Claude Code subscription or API key.</dd></div>
+   <div><dt>Mac or Linux?</dt><dd>Not yet. The server builds there, but the window and the installer are for Windows.</dd></div>
+   <div><dt>Which languages?</dt><dd>The app speaks English and Turkish. Claude answers in the language you write in.</dd></div>
+   <div><dt>How do I remove it?</dt><dd><code>.\sketchback.exe uninstall</code> takes away the shortcuts and the connection. Your boards stay in <code>data</code> until you delete them, and the plugins stay in Claude Code.</dd></div>
+  </dl>
+ </div>
+</section>
+</main>
+
+<footer><div class="in">
+ <span class="logo">Sketchback</span>
+ <a href="https://github.com/tugrulbo/sketchback">GitHub</a><a href="https://github.com/tugrulbo/sketchback/blob/main/docs/architecture.md">How it is built</a><a href="https://github.com/tugrulbo/sketchback/issues">Report a problem</a>
+ <p>MIT license. Not affiliated with Anthropic; Claude is a trademark of Anthropic. The web shop on this page is an example.</p>
+</div></footer>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+
+// one round on the board
+const state = { stock: null, sorry: null };
+const say = [
+ "You draw three boxes and leave a note. That is enough to start.",
+ "Press Map. Claude writes what it understood, and what it is not sure about. It stays marked as not confirmed until you say it is correct.",
+ "Faint lines are Claude's suggestions. Accept or throw away each one: try it.",
+ ""];
+let step = 2;
+function round() {
+  [...$("steps").children].forEach((b, i) => b.setAttribute("aria-pressed", i === step));
+  $("read").hidden = step !== 1;
+  for (const id of ["stock", "sorry"]) {
+    const on = state[id];
+    $("s-" + id).style.opacity = step < 2 || on === false ? 0 : on || step === 3 ? 1 : 0.42;
+    document.querySelector(`.pick[data-for=${id}]`).hidden = step !== 2 || on !== null;
+  }
+  const kept = ["stock", "sorry"].filter((id) => state[id] !== false);
+  const last = !kept.length ? "You threw both away. Claude sees that and does not suggest them again."
+    : kept.includes("stock") ? "The brain keeps the decision: the stock is reserved at payment. The next chat, in any project, can find it."
+    : "Only what you accepted is on the board. The brain keeps that, not the rest.";
+  const open = Object.values(state).includes(null);
+  $("say").textContent = step === 3 ? last : step === 2 && !open ? "Decided. What you accepted is now part of your board." : say[step];
+}
+[...$("steps").children].forEach((b, i) => (b.onclick = () => { if (i < 2) state.stock = state.sorry = null; step = i; round(); }));
+$("correct").onclick = () => { step = 2; round(); };
+document.querySelectorAll(".pick").forEach((p) => {
+  const [yes, no] = p.children;
+  yes.onclick = () => { state[p.dataset.for] = true; round(); };
+  no.onclick = () => { state[p.dataset.for] = false; round(); };
+});
+round();
+
+// what it draws
+const kinds = [
+ ["sequence", "“Draw what happens when an order is paid.”", "Sequence diagram", "Sequence diagram: customer, shop, stock and bank, with one part for in stock and one for sold out"],
+ ["tables", "“Show the tables of the database.”", "Tables and how they are linked", "Four database tables: customers, orders, order_items, products"],
+ ["screens", "“Sketch the checkout on a phone.”", "Wireframe", "Three phone screens: cart, payment, done"],
+ ["chart", "“Chart the orders per month.”", "Chart", "Bar chart of orders per month from the shop and by phone"],
+ ["part", "“Draw the lamp bracket with dimensions.”", "Technical drawing in millimetres", "A plate of 90 by 50 millimetres with three holes and their dimensions"]];
+function pick(i) {
+  const [file, , , alt] = kinds[i];
+  $("shown").src = `site/${file}.svg`; $("shown").alt = alt;
+  [...$("asks").children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+}
+kinds.forEach(([, words, kind], i) => {
+  const b = document.createElement("button"), s = document.createElement("small");
+  s.textContent = kind; b.append(words, s); b.onclick = () => pick(i); $("asks").append(b);
+});
+pick(0);
+
+// copy buttons
+document.querySelectorAll(".cmd").forEach((c) => {
+  const b = document.createElement("button"); b.textContent = "Copy";
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(c.querySelector("pre").textContent); b.textContent = "Copied"; } catch { getSelection().selectAllChildren(c.querySelector("pre")); b.textContent = "Selected"; }
+    setTimeout(() => (b.textContent = "Copy"), 1600);
+  };
+  c.append(b);
+});
+
+// the pen: the same rules as native/recognize.go, closed lines → box, circle, diamond, triangle; straight ones → line, arrow
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const len = (p) => p.reduce((s, q, i) => (i ? s + dist(q, p[i - 1]) : 0), 0);
+const off = (p, a, b) => { const l = dist(a, b); return l ? Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / l : dist(p, a); };
+function corners(p, eps) {
+  let k = 0, m = 0;
+  for (let i = 1; i < p.length - 1; i++) { const d = off(p[i], p[0], p.at(-1)); if (d > m) [m, k] = [d, i]; }
+  return m > eps ? [...corners(p.slice(0, k + 1), eps).slice(0, -1), ...corners(p.slice(k), eps)] : [p[0], p.at(-1)];
+}
+function even(p, n) {
+  const size = len(p) / (n - 1), out = [p[0]]; let acc = 0;
+  for (let i = 1; i < p.length; i++) {
+    let a = p[i - 1], d = dist(a, p[i]);
+    while (d > 0 && acc + d >= size && out.length < n) {
+      const t = (size - acc) / d; a = [a[0] + t * (p[i][0] - a[0]), a[1] + t * (p[i][1] - a[1])];
+      out.push(a); d = dist(a, p[i]); acc = 0;
+    }
+    acc += d;
+  }
+  while (out.length < n) out.push(p.at(-1));
+  return out;
+}
+function recognize(p) {
+  const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y, size = Math.max(w, h);
+  if (p.length < 3 || size < 16) return null;
+  if (dist(p[0], p.at(-1)) < Math.max(0.25 * size, 12) && len(p) > 1.6 * size) {
+    if (Math.min(w, h) < 8) return null;
+    const q = even(p, 64), cx = x + w / 2, cy = y + h / 2; let area = 0;
+    const r = q.map((a, i) => { const b = q[(i + 1) % 64]; area += a[0] * b[1] - b[0] * a[1]; return Math.hypot((a[0] - cx) / (w / 2), (a[1] - cy) / (h / 2)); });
+    const fill = Math.abs(area) / 2 / (w * h), mean = r.reduce((s, v) => s + v, 0) / 64, sd = Math.sqrt(r.reduce((s, v) => s + (v - mean) ** 2, 0) / 64);
+    if (sd < 0.1 && mean > 0.92 && mean < 1.08) return { type: "circle", x, y, w, h };
+    const eps = 0.08 * Math.hypot(w, h), v = corners([...q, q[0]], eps).slice(0, -1);
+    const c = v.filter((a, i) => off(a, v[(i + v.length - 1) % v.length], v[(i + 1) % v.length]) > eps);
+    if (c.length === 4) {
+      const to = (s) => c.reduce((n, a) => n + Math.min(...s.map((b) => dist(a, b))), 0);
+      return { type: to([[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) < to([[cx, y], [cx, y + h], [x, cy], [x + w, cy]]) ? "box" : "diamond", x, y, w, h };
+    }
+    if (fill > 0.85) return { type: "box", x, y, w, h };
+    if (c.length === 3 && fill > 0.3 && fill < 0.72) return { type: "triangle", points: c };
+    return null;
+  }
+  const a = p[0], straight = (to) => { const d = dist(a, p[to]), part = p.slice(0, to + 1); return len(part) < 1.12 * d && part.every((q) => off(q, a, p[to]) < Math.max(0.06 * d, 6)); };
+  const far = Math.max(...p.map((q) => dist(q, a))), k = p.findIndex((q) => dist(q, a) >= far - Math.max(4, 0.03 * far)), tip = p[k], main = dist(a, tip), rest = p.slice(k);
+  const line = (type, b) => { const t = (Math.atan2(Math.abs(b[1] - a[1]), Math.abs(b[0] - a[0])) * 180) / Math.PI; return { type, points: [a, t < 6 ? [b[0], a[1]] : t > 84 ? [a[0], b[1]] : b] }; };
+  if (k < p.length - 1 && main > 24 && straight(k) && rest.every((q) => dist(q, tip) < 0.4 * main) && len(rest) > 14 && rest.some((q) => dist(q, tip) > 7)) return line("arrow", tip);
+  return straight(p.length - 1) && far > 16 ? line("line", p.at(-1)) : null;
+}
+// two slightly different strokes per side: the hand-drawn look
+const wob = (n) => (Math.random() - 0.5) * n;
+const side = (a, b) => [0, 1].map(() => `M${a[0] + wob(3)} ${a[1] + wob(3)}Q${(a[0] + b[0]) / 2 + wob(5)} ${(a[1] + b[1]) / 2 + wob(5)} ${b[0] + wob(3)} ${b[1] + wob(3)}`).join("");
+const around = (c) => c.map((p, i) => side(p, c[(i + 1) % c.length])).join("");
+const looks = { box: ["#1971c2", "#a5d8ff"], circle: ["#9c36b5", "#eebefa"], diamond: ["#e8590c", "#ffd8a8"], triangle: ["#2f9e44", "#b2f2bb"], line: ["#1e1e1e"], arrow: ["#1e1e1e"] };
+function outline(s) {
+  const { x, y, w, h, points: p } = s;
+  if (s.type === "circle") { const e = (d) => `M${x + d} ${y + h / 2}a${w / 2 - d} ${h / 2 - d} 0 1 1 ${w - 2 * d} 0a${w / 2 - d} ${h / 2 - d} 0 1 1 ${2 * d - w} 0`; return [e(0), e(0) + e(1.6)]; }
+  if (s.type === "line" || s.type === "arrow") {
+    let d = side(...p);
+    if (s.type === "arrow") { const t = Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]); for (const a of [2.65, -2.65]) d += side(p[1], [p[1][0] + 20 * Math.cos(t + a), p[1][1] + 20 * Math.sin(t + a)]); }
+    return ["", d];
+  }
+  const c = s.type === "box" ? [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] : s.type === "diamond" ? [[x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2]] : p;
+  return ["M" + c.map((q) => q.join(" ")).join("L") + "Z", around(c)];
+}
+const ink = $("ink"), pad = $("pad"), NS = "http://www.w3.org/2000/svg";
+const stroke = (d, color, fill = "none") => { const e = document.createElementNS(NS, "path"); for (const [k, v] of Object.entries({ d, stroke: color, fill, "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round" })) e.setAttribute(k, v); return e; };
+let pts = null, live = null, timer = 0;
+const at = (e) => { const r = ink.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function snap() {
+  const s = pts && recognize(pts);
+  $("found").textContent = s ? `That is ${/^[aeiou]/.test(s.type) ? "an" : "a"} ${s.type}.` : "Not a shape: it stays as you drew it.";
+  if (!s) return;
+  const [c, f] = looks[s.type], [area, edge] = outline(s), g = document.createElementNS(NS, "g");
+  if (f) g.append(stroke(area, "none", f));
+  g.append(stroke(edge, c)); live.replaceWith(g); pts = live = null;
+}
+const wait = () => { clearTimeout(timer); timer = setTimeout(snap, 500); };
+pad.onpointerdown = (e) => { if (e.button) return; pad.setPointerCapture(e.pointerId); $("hint").hidden = true; pts = [at(e)]; live = stroke("", "#1e1e1e"); ink.append(live); wait(); };
+pad.onpointermove = (e) => {
+  if (!pts) return;
+  const p = at(e); if (dist(p, pts.at(-1)) < 2) return;
+  pts.push(p); live.setAttribute("d", "M" + pts.map((q) => q.map((v) => v.toFixed(1)).join(" ")).join("L")); wait();
+};
+pad.onpointerup = pad.onpointercancel = () => { clearTimeout(timer); if (live && pts?.length < 2) live.remove(); pts = live = null; };
+$("undo").onclick = () => { ink.lastChild?.remove(); $("found").textContent = ""; };
+$("clear").onclick = () => { ink.replaceChildren(); $("hint").hidden = false; $("found").textContent = ""; };
+}
+</script>
+</body>
+</html>

@@ -15,7 +15,7 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
 
 **Program**
 - `main.go` HTTP server on 127.0.0.1 only; refuses foreign Host and Origin headers. The API of the window.
-- `app.go` running as a program (`-app`, `-background`): one instance, opens the window, log file. `home.go` where `data/` is,
+- `app.go` running as a program (`-app`, `-background`): one instance, opens the window, log file. `home.go` where `data/` is, `relPath` (sees through the short names of Windows),
   daily backup of the brain. `tray_windows.go`, `icon.go` tray icon.
 - `install.go` `install`, `uninstall`, `quit`. `plugins.go` the default Claude Code plugins.
 - `locale.go` languages. `memory*.go` gives memory back to Windows when idle. `tuning.go` periods that can be set.
@@ -97,3 +97,8 @@ World pixels, y grows downwards; the last element is on top. Common fields: `id`
 | `dim` | dimension: `points`, `axis`, `offset`, `scale` |
 
 The whole list is in `elementGuide` (`mcp.go`).
+
+## The project page
+
+`docs/index.html` is served by GitHub Pages (`main`, `/docs`): one file, with pictures in `docs/site/`. The drawings are SVG
+exports of the app. Its drawing area follows the rules of `native/recognize.go`; when they change, change the script too.

@@ -171,7 +171,7 @@ func (s *Store) makeLink(board, ref string) (map[string]any, error) {
 	if root == "" {
 		root = gitRoot(abs)
 	}
-	rel, err := filepath.Rel(root, abs)
+	rel, err := relPath(root, abs)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return nil, fmt.Errorf("code %q: the file is outside the code folder of the project (%s)", ref, root)
 	}

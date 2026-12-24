@@ -177,7 +177,7 @@ func gitTop(dir string) (string, error) {
 func relFile(root, f string) string {
 	f = filepath.FromSlash(strings.TrimSpace(f))
 	if filepath.IsAbs(f) {
-		if r, err := filepath.Rel(root, f); err == nil {
+		if r, err := relPath(root, f); err == nil {
 			f = r
 		}
 	}

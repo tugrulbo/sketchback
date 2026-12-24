@@ -4,6 +4,8 @@
 leave a note; Claude sees the board and answers by drawing on it. What you decide on the way is kept in a brain that every project and
 every chat can read.
 
+**[See how it works](https://tugrulbo.github.io/sketchback/)**: a page you can try in the browser.
+
 ![A board with an order flow; the card on the right shows what Claude understood](docs/board.png)
 
 It is a small Windows program: one Go server (about 5 MB of memory when idle) and a native window. No browser, no Electron,

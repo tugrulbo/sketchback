@@ -394,11 +394,14 @@ func (u *ui) pencilMarks(gtx layout.Context) {
 	if len(ps) == 0 {
 		return
 	}
+	shapes := slices.ContainsFunc(ps, func(e *element) bool { return e.Type != "arrow" && e.Type != "line" })
 	x0, y0 := math.Inf(1), math.Inf(1)
 	for _, e := range ps {
 		b := e.bounds(u.measure)
 		r := u.onScreen(b).Inset(-gtx.Dp(8))
-		x0, y0 = math.Min(x0, float64(r.Min.X)), math.Min(y0, float64(r.Min.Y))
+		if arrow := e.Type == "arrow" || e.Type == "line"; !arrow || !shapes { // an arrow starts at a shape that is there already: the words would lie on it
+			x0, y0 = math.Min(x0, float64(r.Min.X)), math.Min(y0, float64(r.Min.Y))
+		}
 		u.dashedFrame(gtx, r, pencilInk)
 	}
 	defer op.Offset(image.Pt(int(x0), int(y0)-gtx.Dp(22))).Push(gtx.Ops).Pop()

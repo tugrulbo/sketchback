@@ -21,9 +21,15 @@ jobs:
             go.sum
             native/go.sum
       - run: go vet .
-      - run: go test -timeout 5m .
+      - run: go test -timeout 5m . | Tee-Object server.txt
       - run: go vet -C native .
-      - run: go test -C native -timeout 5m .
+        if: ${{ !cancelled() }}
+      - run: go test -C native -timeout 5m . | Tee-Object window.txt
+        if: ${{ !cancelled() }}
+      - name: Show the failed tests on the page of the run
+        if: failure()
+        shell: bash
+        run: cat server.txt window.txt | grep -E -A4 '^ *--- FAIL|^panic' | head -c 3500 | awk '{ printf "%s%%0A", $0 } END { print "" }' | sed 's/^/::error title=Failed tests::/'
       - run: go build -trimpath -ldflags "-s -w" -o sketchback.exe .
       - run: go build -C native -trimpath -ldflags "-s -w -H windowsgui" -o sketchback-window.exe .
       - run: Compress-Archive sketchback.exe, native/sketchback-window.exe, README.md, LICENSE, THIRD_PARTY.md sketchback-windows.zip
