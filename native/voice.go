@@ -4,6 +4,8 @@ package main
 // computer: only local voices are listed in the registry. Without such a voice the button says how to add one.
 
 import (
+	"errors"
+	"fmt"
 	"runtime"
 	"strings"
 	"sync"
@@ -122,21 +124,22 @@ func (v *voice) current(turn int) bool {
 	return v.turn == turn
 }
 
-// say speaks in the background; done runs when the text was read to its end or could not be read, not when it was stopped.
-func (v *voice) say(text string, done func()) {
+// say speaks in the background; done runs when the text was read to its end or could not be read (a computer without a sound
+// device), not when it was stopped.
+func (v *voice) say(text string, done func(spoken bool)) {
 	v.mu.Lock()
 	v.turn++
 	turn, id, volume := v.turn, v.id, v.volume
 	v.mu.Unlock()
 	go func() {
-		speakText(id, text, volume, func() bool { return v.current(turn) })
+		err := speakText(id, text, volume, func() bool { return v.current(turn) })
 		if v.current(turn) {
-			done()
+			done(err == nil)
 		}
 	}()
 }
 
-func speakText(id, text string, volume uintptr, goOn func() bool) bool {
+func speakText(id, text string, volume uintptr, goOn func() bool) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	coInitialize.Call(0, 0)
@@ -144,30 +147,33 @@ func speakText(id, text string, volume uintptr, goOn func() bool) bool {
 	speaker := newCOM(&classVoice, &asVoice)
 	token := newCOM(&classToken, &asToken)
 	if speaker == nil || token == nil {
-		return false
+		return errors.New("no speech in this Windows")
 	}
 	defer speaker.call(comRelease)
 	defer token.call(comRelease)
 	name, err := syscall.UTF16PtrFromString(id)
 	words, err2 := syscall.UTF16PtrFromString(text)
-	if err != nil || err2 != nil {
-		return false
+	if err := errors.Join(err, err2); err != nil {
+		return err
 	}
-	if int32(token.call(tokenSetID, 0, uintptr(unsafe.Pointer(name)), 0)) < 0 || int32(speaker.call(voiceSetVoice, uintptr(unsafe.Pointer(token)))) < 0 {
-		return false
+	if r := token.call(tokenSetID, 0, uintptr(unsafe.Pointer(name)), 0); int32(r) < 0 {
+		return fmt.Errorf("no such voice: %#x", uint32(r))
+	}
+	if r := speaker.call(voiceSetVoice, uintptr(unsafe.Pointer(token))); int32(r) < 0 {
+		return fmt.Errorf("the voice cannot be used: %#x", uint32(r))
 	}
 	speaker.call(voiceSetVolume, volume)
 	const async, purge, plain = 1, 2, 16
-	if int32(speaker.call(voiceSpeak, uintptr(unsafe.Pointer(words)), async|plain, 0)) < 0 {
-		return false
+	if r := speaker.call(voiceSpeak, uintptr(unsafe.Pointer(words)), async|plain, 0); int32(r) < 0 {
+		return fmt.Errorf("it cannot speak: %#x", uint32(r))
 	}
 	for speaker.call(voiceWait, 60) == 1 { // still speaking
 		if !goOn() {
 			speaker.call(voiceSpeak, 0, async|purge, 0)
-			return true
+			return nil
 		}
 	}
 	runtime.KeepAlive(name)
 	runtime.KeepAlive(words)
-	return true
+	return nil
 }

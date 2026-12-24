@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -562,6 +563,31 @@ func TestPictureForClipboard(t *testing.T) {
 	}
 }
 
+// A computer without a sound device or with a broken voice: say tells it, so that a tour gives the time to read instead.
+func TestVoiceThatCannotSpeak(t *testing.T) {
+	v := &voice{looked: true, id: `HKEY_LOCAL_MACHINE\SOFTWARE\Sketchback\No such voice`}
+	spoken := make(chan bool, 1)
+	v.say("one two three", func(ok bool) { spoken <- ok })
+	select {
+	case ok := <-spoken:
+		if ok {
+			t.Error("a voice that is not there has spoken")
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("it does not say that it cannot speak")
+	}
+
+	w := window(t, box("a", 0, 100, 100, 50))
+	w.u.happened(serverEvent{Type: "tour", Board: "b", Tour: &tour{Title: "Akış", Steps: []tourStep{{Text: "Genel"}, {Text: "Son"}}}})
+	w.u.look.ReadAloud, w.u.voice.looked, w.u.voice.id = true, true, v.id
+	start := time.Now()
+	w.push("tour:play")
+	w.soon("the time of the next step", func() bool { return w.u.play != nil && (w.u.play.at > 0 || !w.u.play.next.IsZero()) })
+	if p := w.u.play; p.at > 0 || p.next.Sub(start) < 3*time.Second {
+		t.Error("nobody can read the step: the next one comes after ", p.next.Sub(start))
+	}
+}
+
 // Speaks without a sound; the machine may lack a voice of the language, any will do here.
 func TestVoice(t *testing.T) {
 	id := voiceNamed("enus")
@@ -571,16 +597,19 @@ func TestVoice(t *testing.T) {
 	if id == "" {
 		t.Skip("no voice is installed")
 	}
+	if n, _, _ := syscall.NewLazyDLL("winmm.dll").NewProc("waveOutGetNumDevs").Call(); n == 0 { // the machines of GitHub
+		t.Skip("no sound device")
+	}
 	start := time.Now()
-	if !speakText(id, "one two three", 0, func() bool { return true }) {
-		t.Fatal("the voice does not speak")
+	if err := speakText(id, "one two three", 0, func() bool { return true }); err != nil {
+		t.Fatal("the voice does not speak: ", err)
 	}
 	full := time.Since(start)
 	if full < 200*time.Millisecond {
 		t.Error("it did not wait until everything was said: ", full)
 	}
 	start = time.Now()
-	speakText(id, strings.Repeat("one two three ", 30), 0, func() bool { return time.Since(start) < 200*time.Millisecond })
+	_ = speakText(id, strings.Repeat("one two three ", 30), 0, func() bool { return time.Since(start) < 200*time.Millisecond })
 	if d := time.Since(start); d > 2*time.Second {
 		t.Error("it does not stop: ", d)
 	}

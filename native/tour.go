@@ -99,18 +99,23 @@ func (u *ui) waitStep() {
 	p.next = time.Time{}
 	u.voice.stop()
 	text, last := p.t.Steps[p.at].Text, p.at == len(p.t.Steps)-1
+	toRead := max(3500*time.Millisecond, 1500*time.Millisecond+time.Duration(len([]rune(text)))*60*time.Millisecond)
 	if u.look.ReadAloud && u.voice.ready() {
 		at := p.at
-		u.voice.say(text, func() {
+		u.voice.say(text, func(spoken bool) {
 			u.mu.Lock()
 			defer u.mu.Unlock()
 			if u.play == p && p.at == at && p.auto && !last {
-				p.next = time.Now().Add(700 * time.Millisecond)
+				pause := 700 * time.Millisecond
+				if !spoken {
+					pause = toRead
+				}
+				p.next = time.Now().Add(pause)
 				u.refresh()
 			}
 		})
 	} else if p.auto && !last {
-		p.next = u.now.Add(max(3500*time.Millisecond, 1500*time.Millisecond+time.Duration(len([]rune(text)))*60*time.Millisecond))
+		p.next = u.now.Add(toRead)
 	}
 }
 
