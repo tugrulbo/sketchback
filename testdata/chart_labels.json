@@ -1,0 +1,106 @@
+[
+ {
+  "label": "Satış\nOcak 12\nŞubat 2026 1.250\nMart",
+  "title": "Satış",
+  "series": [],
+  "rows": [
+   [
+    "Ocak",
+    [
+     12
+    ]
+   ],
+   [
+    "Şubat 2026",
+    [
+     1250
+    ]
+   ],
+   [
+    "Mart",
+    []
+   ]
+  ]
+ },
+ {
+  "label": "Süre (ms)\n| biz | onlar\nküçük | 12,5 | 40\nbüyük | | 1.200,75",
+  "title": "Süre (ms)",
+  "series": [
+   "biz",
+   "onlar"
+  ],
+  "rows": [
+   [
+    "küçük",
+    [
+     12.5,
+     40
+    ]
+   ],
+   [
+    "büyük",
+    [
+     null,
+     1200.75
+    ]
+   ]
+  ]
+ },
+ {
+  "label": "\nA | 4\n\nB | %7",
+  "title": "",
+  "series": [],
+  "rows": [
+   [
+    "A",
+    [
+     4
+    ]
+   ],
+   [
+    "B",
+    [
+     7
+    ]
+   ]
+  ]
+ },
+ {
+  "label": "Başlık",
+  "title": "Başlık",
+  "series": [],
+  "rows": []
+ },
+ {
+  "label": "x\nA | a\nB | -3",
+  "title": "x",
+  "series": [
+   "a"
+  ],
+  "rows": [
+   [
+    "B",
+    [
+     -3
+    ]
+   ]
+  ]
+ },
+ {
+  "label": "Yıl\n| 2025 | 2026\nMasa | 1 | 2",
+  "title": "Yıl",
+  "series": [
+   "2025",
+   "2026"
+  ],
+  "rows": [
+   [
+    "Masa",
+    [
+     1,
+     2
+    ]
+   ]
+  ]
+ }
+]

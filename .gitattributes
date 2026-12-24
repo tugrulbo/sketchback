@@ -1,0 +1,2 @@
+# Line endings stay LF everywhere: the tests depend on it
+* text=auto eol=lf

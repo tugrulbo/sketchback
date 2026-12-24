@@ -1,0 +1,7 @@
+# your boards, brain, settings and API key
+data/
+
+*.exe
+*.exe.old
+sketchback.ico
+.claude/settings.local.json

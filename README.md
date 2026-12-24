@@ -1,0 +1,112 @@
+# Sketchback
+
+**You sketch, Claude sketches back.** Sketchback is a drawing board you share with Claude. You draw, sketch a diagram or
+leave a note; Claude sees the board and answers by drawing on it. What you decide on the way is kept in a brain that every project and
+every chat can read.
+
+![A board with an order flow; the card on the right shows what Claude understood](docs/board.png)
+
+It is a small Windows program: one Go server (about 5 MB of memory when idle) and a native window. No browser, no Electron,
+no account of its own. Your boards are plain JSON files on your computer.
+
+## What it does
+
+- **Talk by drawing.** Boxes and arrows, sequence diagrams, database tables, wireframes, charts, dimensioned technical
+  drawings, pictures and 3D models (STL). A rough pen line becomes a clean shape when you hold still.
+- **Map.** Press *Map* and Claude writes what it read from your drawing on a card. You confirm or correct it; only then
+  does it count.
+- **Pencil.** On a board you drew, Claude's changes come as faint suggestions. You accept or throw away each one.
+- **Plan first.** For larger work Claude draws the plan and waits for your approval before it writes code. The boxes are
+  linked to the lines of code and show when that code changes.
+- **A brain that stays.** Decisions, open questions and links between things, gathered from all boards. It asks you now and
+  then what you remember, and tells when something new contradicts an old decision.
+- **Project area.** File tree, editor, changes, code map and a timeline that shows the board as it was at any moment.
+
+![The brain: projects, boards and a knowledge map](docs/brain.png)
+
+## Install
+
+You need **Windows 10 or 11** and [**Claude Code**](https://claude.com/claude-code), signed in. Claude can also work inside
+the app with an Anthropic API key instead.
+
+**From a release:** if this repository has one, download the zip from its Releases page and unpack it to a folder that will
+stay there: the program runs from that folder and keeps your boards in `data` beside it. The programs are not signed, so
+Windows may warn the first time you start them.
+
+**From source:** you need [Go](https://go.dev/dl/) 1.27.5 or newer. Clone this repository, then in its folder:
+
+```powershell
+go build -trimpath -ldflags "-s -w" -o sketchback.exe .
+go build -C native -trimpath -ldflags "-s -w -H windowsgui" -o sketchback-window.exe .
+```
+
+**Then, both ways:**
+
+```powershell
+.\sketchback.exe install
+```
+
+This is everything `install` does; it prints each step:
+
+1. Puts *Sketchback* on the desktop and in the Start menu, and starts it in the background with Windows.
+2. Connects Claude Code to it in every project: an entry `sketchback` in `~/.claude.json` (a copy of the file is kept
+   beside it) and the `/canvas` skill in `~/.claude/skills`.
+3. Adds two Claude Code plugins for every project:
+
+   | Plugin | What for | License |
+   |---|---|---|
+   | [Superpowers](https://github.com/obra/superpowers) | Ways of working: think first, plan, test, review | MIT |
+   | [Context Mode](https://github.com/mksglu/context-mode) | Keeps long outputs out of Claude's context. Needs Node.js 24.15 or newer | Elastic License 2.0 |
+
+   They are made by other people and are not part of this repository: Claude Code downloads them from their own
+   marketplaces, and like all plugins they run with your rights. To leave them out:
+
+   ```powershell
+   .\sketchback.exe install --no-plugins
+   ```
+
+   A plugin you remove later (`claude plugin uninstall …`) does not come back with the next `install`;
+   `install --plugins` adds it again.
+
+Restart the Claude Code chats that are open. Then ask, in any project: *"/canvas draw how this repository works"*.
+
+## Use
+
+- **From Claude Code**, in any project: "draw the plan", "map it", "what did we decide about …?". Claude has some thirty
+  tools for the board and the brain.
+- **From the window:** draw, press *Map*, write in the *Claude* panel, or put a note on the board.
+- **Language:** English or Turkish, under *Settings*. Claude answers in the language you write in.
+
+```powershell
+.\sketchback.exe quit        # close it (or Quit on the tray icon)
+.\sketchback.exe uninstall   # remove shortcuts, the connection and the /canvas skill; your data and the plugins stay
+```
+
+To update: `quit`, put the new version into the same folder (build again if you use the source), then `install`.
+
+## Your data
+
+- Everything is in `data/` beside the program: `brain.json`, one JSON file per board, pictures. Copy the folder to back it up.
+- The server listens on this computer only (`127.0.0.1:4321`) and refuses requests from web pages.
+- What leaves the computer: what you ask Claude, sent by Claude Code or to the Anthropic API; and, when Claude draws research
+  with sources, a request to each source page to check the quote (can be switched off with `no_source_check` in
+  `data/settings.json`).
+- An API key entered in the app is stored in `data/settings.json`, readable by your Windows user. `data/` is in `.gitignore`.
+
+## Develop
+
+```powershell
+go vet .; go test .
+go vet -C native .; go test -C native .
+.\sketchback.exe -addr 127.0.0.1:4331 -data C:\temp\trial-data   # a trial beside the installed one
+```
+
+[docs/architecture.md](docs/architecture.md) says which file does what. Texts the user sees are English in the code and
+Turkish in `locale/tr.json` and `native/locale/tr.json`; the tests find a missing translation. Another language needs a
+second catalogue and small changes in `locale.go`.
+
+The server also builds on macOS and Linux, but installing, the tray and the window are Windows only for now.
+
+## License
+
+[MIT](LICENSE); the software it contains is listed in [THIRD_PARTY.md](THIRD_PARTY.md). Not affiliated with Anthropic; Claude is a trademark of Anthropic.

@@ -1,0 +1,47 @@
+# Checks every push. A tag like v1.0.0 also makes a release with the two programs in a zip.
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            native/go.sum
+      - run: go vet .
+      - run: go test -timeout 5m .
+      - run: go vet -C native .
+      - run: go test -C native -timeout 5m .
+      - run: go build -trimpath -ldflags "-s -w" -o sketchback.exe .
+      - run: go build -C native -trimpath -ldflags "-s -w -H windowsgui" -o sketchback-window.exe .
+      - run: Compress-Archive sketchback.exe, native/sketchback-window.exe, README.md, LICENSE, THIRD_PARTY.md sketchback-windows.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sketchback-windows
+          path: sketchback-windows.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sketchback-windows
+      - run: gh release create "$GITHUB_REF_NAME" sketchback-windows.zip --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
