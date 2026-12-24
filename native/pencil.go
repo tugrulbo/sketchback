@@ -318,10 +318,10 @@ func (u *ui) suggestions(gtx layout.Context) {
 		return
 	}
 	r := u.island(gtx, &u.tags[5], func(s image.Point) image.Point {
-		return image.Pt(u.size.X-int(u.right())-s.X-gtx.Dp(12), u.bars+gtx.Dp(58))
+		return image.Pt(u.size.X-int(u.right())-s.X-gtx.Dp(12), max(u.bars+gtx.Dp(58), u.topEnd+gtx.Dp(8)))
 	}, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(300), 0))
-		gtx.Constraints.Max.Y = max(gtx.Dp(120), u.size.Y-u.bars-gtx.Dp(246))
+		gtx.Constraints.Max.Y = max(gtx.Dp(120), u.size.Y-max(u.bars+gtx.Dp(58), u.topEnd+gtx.Dp(8))-gtx.Dp(188))
 		return u.scrolled(gtx, "suggestions", func(c *column) {
 			if c.head(fmt.Sprintf(tr("✎ Claude's suggestions · %d"), len(items)), pencilInk, "suggest:close") {
 				u.listClosed = true

@@ -17,6 +17,8 @@ type Tuning struct {
 	NoSuggest     bool  `json:"no_suggest"`      // no suggestions from the past while drawing
 	NoPencil      bool  `json:"no_pencil"`       // Claude draws directly on the user's board too
 	NoFlow        bool  `json:"no_flow"`         // Claude's drawing appears at once instead of flowing in
+	NoHelpers     bool  `json:"no_helpers"`      // big work is not shared out to helpers (helpers.go)
+	NoUpdates     bool  `json:"no_updates"`      // GitHub is not asked for a new version (update.go)
 	NoSourceCheck bool  `json:"no_source_check"` // in research with sources the server does not look for the quote on the page (sources.go)
 }
 

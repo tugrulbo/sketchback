@@ -19,6 +19,8 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
   daily backup of the brain. `tray_windows.go`, `icon.go` tray icon.
 - `install.go` `install`, `uninstall`, `quit`. `plugins.go` the default Claude Code plugins.
 - `locale.go` languages. `memory*.go` gives memory back to Windows when idle. `tuning.go` periods that can be set.
+- `update.go` asks GitHub once a day for a newer release (only a program built by a release, `releaseTag`). After the user presses Update it
+  fetches the zip, compares it with the sha256 GitHub gives, tries the new program and installs it; when a step fails the old one stays.
 - `hub.go` events to the open windows (server-sent events); asks a window for a picture of the board when Claude wants one.
 
 **Boards**
@@ -31,6 +33,9 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
 - `tools.go` all tools, defined once. `mcp.go` instructions and the MCP server. `labels.go` their names for the user.
 - `agent.go` Claude through the API, `cli.go` through the Claude Code CLI with permission cards, `route.go` picks the model by
   the work, `usage.go` counts cost.
+- `helpers.go` big work shared out (Claude Code only): a reader, builders and a drawer run side by side through `--agents`. None starts before
+  the user approved the plan on the board or a card for it; at most 3 at a time, none can start another. Their steps stay in the log
+  (`ChatEntry.By`), the chat shows one row for each, and the server marks the boxes of their parts.
 - `diagram.go`, `diagram_elbow.go`, `sequence.go`, `technical.go`, `wireframe.go` drawing tools: Claude gives the content, the
   server does the layout. `listing.go`, `seen.go` the board as short text, only what changed since the last look.
 - `gate.go` waiting for approval of a plan or a choice. `tour.go` walkthrough. `speech.go` words said while drawing.
@@ -39,7 +44,9 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
 - `brain.go` maps of boards, project summaries, notes. `brain_context.go` the digest Claude gets, limited in size however many
   boards there are. `brain_scene.go` the brain as a picture.
 - `mapping.go` the Map loop: draw → `map_board` → the card "How I read it" → confirm or correct. `settle.go` answers that need
-  no model. `knowledge.go` links and contradictions. `proof.go` where on a board a link was drawn.
+  no model. `order.go` "Which comes first?". `knowledge.go` links and contradictions. `proof.go` where on a board a link was drawn.
+- `example.go` the example board of the first start: a drawing, a suggestion in pencil, a walkthrough. Made only when there is no project;
+  nothing is learned from it (`signals.go`, `review.go` skip `exampleBoard`). The window shows its "Start here" card there (`native/start.go`).
 - `recall.go` questions at growing intervals. `review.go` facts that repeat, boards that fade. `rules.go` rules the user approved.
   `glossary.go` the user's own terms. `signals.go` reactions to Claude's work, `skills.go` skills made from them.
 
@@ -57,11 +64,12 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
   `stl.go`, `text.go`; `raster.go` and `tiles.go` turn it into pixels in the background, tile by tile.
 - **Editing:** `edit.go` tools, mouse, keys; `typing.go` text; `geometry.go` hits and arrows; `recognize.go` pen → shape;
   `pictures.go` paste, drop, choose; `chrome.go` toolbar and style panel; `cards.go` building blocks of cards.
-- **Claude:** `chat.go`, `gate.go`, `mapcard.go`, `pencil.go`, `ask.go`, `tour.go`, `talk.go`, `voice.go`, `arrive.go`.
+- **Claude:** `chat.go`, `gate.go`, `mapcard.go`, `pencil.go`, `ask.go`, `tour.go`, `talk.go`, `voice.go`, `arrive.go`, `helpers.go`, `order.go`.
 - **Project area:** `area.go` file tree, `pane.go` tabs, `sheet.go` and `script.go` editor, `timeline.go`, `codeview.go` code map,
   `codelinks.go`.
 - **The rest:** `sidebar.go` list of boards, `brain.go`, `sidecards.go` recall, review and rules, `developer.go` Settings,
-  `export.go` PNG, SVG, page to share, `locale.go`, `lone.go` one window per server, `windows.go` calls to Windows.
+  `export.go` PNG, SVG, page to share, `locale.go`, `lone.go` one window per server, `windows.go` calls to Windows,
+  `update.go` the card of a new version.
 
 The state of the window is under one lock (`ui.mu`), held for a whole frame. The calls in `windows.go` wait for the thread of
 the window: do not make them while holding the lock.

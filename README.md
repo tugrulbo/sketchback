@@ -20,6 +20,8 @@ no account of its own. Your boards are plain JSON files on your computer.
 - **Pencil.** On a board you drew, Claude's changes come as faint suggestions. You accept or throw away each one.
 - **Plan first.** For larger work Claude draws the plan and waits for your approval before it writes code. The boxes are
   linked to the lines of code and show when that code changes.
+- **Helpers for big work.** Once you approve the plan, Claude can share it out: a reader, builders and a drawer work side by side,
+  and you see on the board who does what. At most three at a time; can be switched off in *Settings*.
 - **A brain that stays.** Decisions, open questions and links between things, gathered from all boards. It asks you now and
   then what you remember, and tells when something new contradicts an old decision.
 - **Project area.** File tree, editor, changes, code map and a timeline that shows the board as it was at any moment.
@@ -70,6 +72,8 @@ This is everything `install` does; it prints each step:
    A plugin you remove later (`claude plugin uninstall …`) does not come back with the next `install`;
    `install --plugins` adds it again.
 
+The first start opens a small example with a "Start here" card: three steps to try, whether Claude is ready, and a button for a board of your own.
+
 Restart the Claude Code chats that are open. Then ask, in any project: *"/canvas draw how this repository works"*.
 
 ## Use
@@ -84,7 +88,7 @@ Restart the Claude Code chats that are open. Then ask, in any project: *"/canvas
 .\sketchback.exe uninstall   # remove shortcuts, the connection and the /canvas skill; your data and the plugins stay
 ```
 
-To update: `quit`, put the new version into the same folder (build again if you use the source), then `install`.
+To update a release: *New version* appears in the list on the left; press it, then *Update*. From source: `git pull`, build again, then `install`.
 
 ## Your data
 
@@ -93,6 +97,7 @@ To update: `quit`, put the new version into the same folder (build again if you 
 - What leaves the computer: what you ask Claude, sent by Claude Code or to the Anthropic API; and, when Claude draws research
   with sources, a request to each source page to check the quote (can be switched off with `no_source_check` in
   `data/settings.json`).
+  A release also asks GitHub once a day whether there is a newer one (off: *Settings → Updates*).
 - An API key entered in the app is stored in `data/settings.json`, readable by your Windows user. `data/` is in `.gitignore`.
 
 ## Develop

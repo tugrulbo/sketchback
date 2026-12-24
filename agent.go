@@ -75,6 +75,7 @@ type SettingsView struct {
 	Efforts   []string `json:"efforts"`
 	Tuning    Tuning   `json:"tuning"`
 	Defaults  Tuning   `json:"defaults"`
+	Helpers   bool     `json:"-"` // the work may be shared out (helpers.go)
 	Route     string   `json:"-"` // why this request's model was picked (route.go); empty when picked by hand
 }
 
@@ -89,6 +90,9 @@ type ChatEntry struct {
 	New  string `json:"new,omitempty"`
 	Out  string `json:"out,omitempty"`
 	Err  bool   `json:"err,omitempty"`
+	// big work shared out (helpers.go): the step that started a helper, and on the steps of a helper whose they are
+	Helper *helper `json:"helper,omitempty"`
+	By     string  `json:"by,omitempty"`
 }
 
 type chatFile struct {
@@ -96,6 +100,7 @@ type chatFile struct {
 	Seen       time.Time         `json:"seen"` // when Claude last saw the board
 	Display    []ChatEntry       `json:"display"`
 	CLISession string            `json:"cli_session,omitempty"` // session on the Claude Code path (--resume)
+	Helpers    bool              `json:"helpers,omitempty"`     // the last work could be shared out (helpers.go)
 	Model      string            `json:"model,omitempty"`       // the model of the last API request: thinking is dropped when it changes
 	API        []json.RawMessage `json:"api"`                   // anthropic.BetaMessageParam, sent back unchanged
 }
@@ -113,11 +118,12 @@ type Agent struct {
 	runs     map[string]context.CancelFunc
 	ctxs     map[string]context.Context // context of the running chat (the permission card closes with it)
 	files    map[string]bool            // always allow files inside the project during this work (chosen on the card, dropped when the work is done)
+	helpers  map[string]*helperRun      // helpers of the running work (helpers.go)
 	step     map[string]string          // what Claude is doing right now on each running board (last tool line)
 }
 
 func NewAgent(dir string, store *Store, hub *Hub, brain *Brain, tools []toolDef) *Agent {
-	a := &Agent{store: store, hub: hub, brain: brain, tools: tools, dir: dir, runs: map[string]context.CancelFunc{}, ctxs: map[string]context.Context{}, files: map[string]bool{}, step: map[string]string{}}
+	a := &Agent{store: store, hub: hub, brain: brain, tools: tools, dir: dir, runs: map[string]context.CancelFunc{}, ctxs: map[string]context.Context{}, files: map[string]bool{}, step: map[string]string{}, helpers: map[string]*helperRun{}}
 	usage.open(dir)
 	harness.open(dir)
 	routes.open(dir)
@@ -297,12 +303,15 @@ func (a *Agent) View(board string) (ChatView, error) {
 	a.mu.Lock()
 	running := a.runs[board] != nil
 	a.mu.Unlock()
-	shown := make([]ChatEntry, len(cf.Display))
-	for i, e := range cf.Display {
+	shown := make([]ChatEntry, 0, len(cf.Display))
+	for _, e := range cf.Display {
+		if e.By != "" {
+			continue // the steps of a helper: the timeline has them, the chat has its row
+		}
 		if e.Role == "tool" {
 			e.Text = toolLabel(e.Text) // the log has the name of the tool, the screen its label
 		}
-		shown[i] = e
+		shown = append(shown, e)
 	}
 	return ChatView{Display: shown, Running: running, Permissions: permissions.list(board)}, nil
 }
@@ -352,7 +361,7 @@ func (a *Agent) emit(board, kind, text string, extra ...any) {
 		switch kind {
 		case "user":
 			a.step[board] = tr("started")
-		case "tool":
+		case "tool", "helper":
 			a.step[board] = text
 		case "done":
 			delete(a.step, board)
@@ -363,7 +372,7 @@ func (a *Agent) emit(board, kind, text string, extra ...any) {
 }
 
 // globalKinds: chat events every open window gets (small and rare); streamed text stays on its own board.
-var globalKinds = map[string]bool{"user": true, "model": true, "tool": true, "permission": true, "permission-done": true, "done": true, "error": true}
+var globalKinds = map[string]bool{"user": true, "model": true, "tool": true, "helper": true, "permission": true, "permission-done": true, "done": true, "error": true}
 
 // activity is one board where Claude is working: shown in the work strip when a window opens.
 type activity struct {
@@ -427,7 +436,12 @@ func (a *Agent) Send(board, text, shown string, attach func(context.Context) too
 	a.ctxs[board] = ctx
 	key := a.settings.APIKey
 	a.mu.Unlock()
-	set.Model, set.Route = pickModel(set.Model, text, shown)
+	set.Helpers = set.Provider == providerCLI && !set.Tuning.NoHelpers && isBig(set.Model, text, shown)
+	if set.Provider == providerCLI && set.Model == autoModel && a.waitingPlan(board) { // "yes, start": short words, big work
+		set.Model, set.Route, set.Helpers = opusModel, tr("the plan is waiting"), !set.Tuning.NoHelpers
+	} else {
+		set.Model, set.Route = pickModel(set.Model, text, shown)
+	}
 
 	go func() {
 		defer func() {

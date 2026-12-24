@@ -88,6 +88,9 @@ func (u *ui) stepTour(i int) {
 			els = append(els, e)
 		}
 	}
+	if p.only == nil {
+		els = append(els, u.pale()...) // the whole board: with what Claude suggests
+	}
 	u.glide(els)
 	u.touch()
 	u.waitStep()

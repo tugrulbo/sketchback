@@ -32,6 +32,7 @@ type moment struct {
 	Perm   string    `json:"perm"`
 	Rev    string    `json:"rev"`
 	IDs    []string  `json:"ids"`
+	Helper string    `json:"helper"` // box of the part a helper did
 	At     string    `json:"at"`
 }
 
@@ -89,7 +90,7 @@ func (u *ui) listTime(a *workspace) {
 		if kind == "ask" {
 			kind = "user"
 		}
-		if u.look.hidden[kind] {
+		if a.part != "" && m.Helper != a.part || a.part == "" && u.look.hidden[kind] {
 			continue
 		}
 		if d := dayName(m.Time, time.Now()); d != last {
@@ -255,9 +256,17 @@ func (u *ui) timeline(gtx layout.Context) {
 		fold((w-n)/2, "⇤", tr("Open the timeline"))
 		return
 	}
+	if part := u.helperPart(a); part != a.part {
+		a.part = part
+		u.listTime(a)
+	}
+	title := tr("TIME")
+	if a.part != "" {
+		title = tr("TIME · selected part")
+	}
 	in := gtx
 	in.Constraints = layout.Constraints{Max: image.Pt(w, n)}
-	at(gtx, gtx.Dp(12), gtx.Dp(11), func() { u.label(in, tr("TIME"), 11, font.SemiBold, greyInk) })
+	at(gtx, gtx.Dp(12), gtx.Dp(11), func() { u.label(in, title, 11, font.SemiBold, greyInk) })
 	fold(w-n-gtx.Dp(6), "⇥", tr("Fold"))
 
 	// which kinds

@@ -25,6 +25,10 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "version" {
+		fmt.Println(releaseTag)
+		return
+	}
 	if len(os.Args) > 1 && slices.Contains([]string{"install", "uninstall", "quit"}, os.Args[1]) {
 		setLanguage(storedLanguage(dataHome(appDir(), "data")))
 		if err := command(os.Args[1], os.Args[2:]); err != nil {
@@ -73,11 +77,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if len(store.Projects()) == 0 {
-		if p, err := store.CreateProject("first-project", tr("First project")); err == nil {
-			_, _ = store.Create(p.ID, "first-board", tr("First board"))
-		}
-	}
+	startExample(store)
 	brain, err := NewBrain(dataDir, store, hub)
 	if err != nil {
 		log.Fatal(err)
@@ -95,7 +95,8 @@ func main() {
 	agent := NewAgent(dataDir, store, hub, brain, tools)
 	agent.addr = listener.Addr().String()
 	mcpHandler, sessions := newMCPHandler(store, hub, brain, tools)
-	api := &API{store: store, hub: hub, brain: brain, agent: agent, sessions: sessions}
+	api := &API{store: store, hub: hub, brain: brain, agent: agent, sessions: sessions, update: newUpdater(appDir(), hub)}
+	go api.update.watch(context.Background())
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/projects", api.projects)
 	mux.HandleFunc("POST /api/projects", api.createProject)
@@ -148,6 +149,8 @@ func main() {
 	mux.HandleFunc("POST /api/models", api.addModel)
 	mux.HandleFunc("GET /api/models/{name}", api.getModel)
 	mux.HandleFunc("GET /api/settings", api.getSettings)
+	mux.HandleFunc("GET /api/update", api.getUpdate)
+	mux.HandleFunc("POST /api/update", api.runUpdate)
 	mux.HandleFunc("POST /api/routes", api.learnRoute)
 	mux.HandleFunc("PUT /api/settings", api.putSettings)
 	mux.HandleFunc("GET /api/events", hub.ServeSSE)
@@ -267,6 +270,7 @@ type API struct {
 	brain *Brain
 	agent *Agent
 
+	update   *updater
 	sessions func() int // number of open MCP sessions
 }
 
@@ -724,6 +728,9 @@ func (a *API) answerPermission(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) getSettings(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Has("check") { // "Look again": the user has just installed Claude Code or signed in
+		refreshCLI()
+	}
 	writeJSON(w, 200, a.agent.Settings())
 }
 

@@ -30,7 +30,10 @@ jobs:
         if: failure()
         shell: bash
         run: cat server.txt window.txt | grep -E -A4 '^ *--- FAIL|^panic' | head -c 3500 | awk '{ printf "%s%%0A", $0 } END { print "" }' | sed 's/^/::error title=Failed tests::/'
-      - run: go build -trimpath -ldflags "-s -w" -o sketchback.exe .
+      - name: The program knows its version only in a release (update.go)
+        run: |
+          $version = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF_NAME } else { "" }
+          go build -trimpath -ldflags "-s -w -X main.releaseTag=$version -X main.releaseRepo=$env:GITHUB_REPOSITORY" -o sketchback.exe .
       - run: go build -C native -trimpath -ldflags "-s -w -H windowsgui" -o sketchback-window.exe .
       - run: Compress-Archive sketchback.exe, native/sketchback-window.exe, README.md, LICENSE, THIRD_PARTY.md sketchback-windows.zip
       - uses: actions/upload-artifact@v7

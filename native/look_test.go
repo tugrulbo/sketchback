@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +16,7 @@ import (
 )
 
 // TestLook photographs the window at work with the real renderer, for a person to look at:
-// NATIVE_SHOTS=<folder> go test -run Look
+// NATIVE_SHOTS=<folder> go test -run Look; NATIVE_LANG=tr in Turkish, NATIVE_SCALE=1.4 as on a small screen
 func TestLook(t *testing.T) {
 	dir := os.Getenv("NATIVE_SHOTS")
 	if dir == "" {
@@ -69,6 +70,13 @@ func (w *testWindow) camera(dir string) func(name string) {
 		w.Skip(err)
 	}
 	w.Cleanup(gpu.Release)
+	if s, err := strconv.ParseFloat(os.Getenv("NATIVE_SCALE"), 32); err == nil {
+		w.scale = float32(s)
+	}
+	if lang := os.Getenv("NATIVE_LANG"); lang != "" {
+		setLanguage(lang)
+		w.Cleanup(func() { setLanguage(langEnglish) })
+	}
 	return func(name string) {
 		w.Helper()
 		for range 3 { // the tiles are drawn by other goroutines
@@ -111,6 +119,19 @@ func TestLookClaude(t *testing.T) {
 	shoot("pencil-hover")
 	w.push("chat:open")
 	shoot("chat")
+	help := func(id, kind, model, task, state, step string, steps int) {
+		w.u.happened(serverEvent{Type: "chat", Board: "b", Kind: "helper", Text: task, Helper: &helper{ID: id, Kind: kind, Model: model, Task: task, State: state, Step: step, Steps: steps}})
+	}
+	help("h1", "reader", "haiku", "Stok nerede kullanılıyor", "ok", "", 12)
+	help("h2", "builder", "sonnet", "Stok ekranını iki sütuna böl", "run", "✎ stock_view.go +12 −3", 7)
+	help("h3", "drawer", "sonnet", "Yeni ekranı tahtaya çiz", "fail", "", 3)
+	w.u.happened(serverEvent{Type: "chat", Board: "b", Kind: "permission", ID: "p2", Tool: "komut çalıştırmak istiyor", Text: "go test ./...", Who: "Yapan · Stok ekranını iki sütuna böl"})
+	shoot("helpers")
+	w.u.update = &updateInfo{Version: "v1.0.0", Latest: "v1.1.0", State: "failed", Note: "GitHub: 503"}
+	w.push("side:update")
+	shoot("update")
+	w.push("update:close")
+	w.u.update = nil
 	w.push("chat:gear")
 	shoot("chat-settings")
 	w.push("chat:gear")
@@ -130,7 +151,7 @@ func TestLookClaude(t *testing.T) {
 	w.u.happened(serverEvent{Type: "gate", Board: "b", Gate: g})
 	shoot("choice")
 	w.u.gate = nil
-	w.f.brain = brainWith(map[string]any{"summary": "Siparişten kargoya giden akış; stok ayrı tutuluyor.", "mapped": "2026-12-24T10:00:00Z", "unsure": []any{"Kargo firması kim?"}, "decisions": []any{"Stok her satışta düşer"},
+	w.f.brain = brainWith(map[string]any{"summary": "Siparişten kargoya giden akış; stok ayrı tutuluyor.", "mapped": "2026-12-24T10:00:00Z", "unsure": []any{"Kargo firması kim?"}, "order": []any{map[string]any{"things": []any{"Stok", "Satış", "Kargo hazırlığı"}}}, "decisions": []any{"Stok her satışta düşer"},
 		"reading": []any{map[string]any{"text": "Sipariş yeni kutuya gider", "elements": []any{"a", "n"}, "fit": "new"}, map[string]any{"text": "Satış stoku kendiliğinden düşürür", "fit": "conflicts", "against": "Stok elle düşülür"}},
 		"links":   []any{map[string]any{"from": "sipariş", "verb": "besler", "to": "kargo", "elements": []any{"r"}}},
 		"changes": []any{map[string]any{"old": "Tek depo", "new": "İki depo", "why": "şube açıldı", "time": "2026-12-20T10:00:00Z"}}}, false, false)

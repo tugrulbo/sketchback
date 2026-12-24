@@ -378,6 +378,23 @@ func TestTour(t *testing.T) {
 	}
 }
 
+func TestTourOfTheWholeBoardShowsSuggestions(t *testing.T) {
+	w := pencilBoard(t)
+	w.f.Lock()
+	w.f.pencil = append(w.f.pencil, map[string]any{"op": "put", "element": map[string]any{"id": "far", "type": "rect", "x": 0, "y": 3000, "w": 100, "h": 50, "seed": 1, "author": "claude"}})
+	w.f.rev++
+	w.f.Unlock()
+	w.u.round()
+	w.u.happened(serverEvent{Type: "tour", Board: "b", Tour: &tour{Title: "Akış", Steps: []tourStep{{Text: "Genel"}}}})
+	w.push("tour:play")
+	w.now = w.now.Add(time.Second)
+	w.settle()
+	_, _, _, bottom := w.u.tourPlace()
+	if y := 3050*w.u.view.z + w.u.view.y; y > bottom {
+		t.Errorf("the suggestion ends at %.0f, below the card at %.0f", y, bottom)
+	}
+}
+
 func TestArrivals(t *testing.T) {
 	w := window(t, box("a", 0, 300, 100, 50))
 	w.f.Lock()

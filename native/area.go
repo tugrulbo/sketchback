@@ -63,6 +63,7 @@ type workspace struct {
 	quick  *time.Timer // reload the timeline soon
 
 	events  []moment
+	part    string // only the steps of the helper with this box (helpers.go)
 	rows    []timeRow
 	picked  int // in events, -1: now
 	past    *scene

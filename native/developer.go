@@ -44,11 +44,11 @@ type developer struct {
 	prompt  *devPrompt
 
 	// settings: as the server has them, and as chosen here until "Save"
-	saved                        *devSettings
-	model, effort                string
-	suggest, pencil, flow, visit bool
-	note                         string
-	bad                          bool
+	saved                                          *devSettings
+	model, effort                                  string
+	suggest, pencil, flow, visit, helpers, updates bool
+	note                                           string
+	bad                                            bool
 
 	// what Claude sees
 	source, project string
@@ -210,6 +210,8 @@ type devTuning struct {
 	NoSuggest    bool  `json:"no_suggest"`
 	NoPencil     bool  `json:"no_pencil"`
 	NoFlow       bool  `json:"no_flow"`
+	NoHelpers    bool  `json:"no_helpers"`
+	NoUpdates    bool  `json:"no_updates"`
 	RecallDays   []int `json:"recall_days"`
 	RecallRound  int   `json:"recall_round"`
 	RecallInvite bool  `json:"recall_invite"`
@@ -628,7 +630,7 @@ func (u *ui) fillTuning(raw json.RawMessage) {
 		return
 	}
 	d := u.dev
-	d.suggest, d.pencil, d.flow, d.visit = !t.NoSuggest, !t.NoPencil, !t.NoFlow, t.RecallInvite
+	d.suggest, d.pencil, d.flow, d.visit, d.helpers, d.updates = !t.NoSuggest, !t.NoPencil, !t.NoFlow, t.RecallInvite, !t.NoHelpers, !t.NoUpdates
 	var days []string
 	for _, n := range t.RecallDays {
 		days = append(days, strconv.Itoa(n))
@@ -662,7 +664,7 @@ func (u *ui) chosenTuning() (map[string]any, error) {
 		t[f[0]] = n
 	}
 	t["recall_days"], t["recall_invite"] = days, d.visit
-	t["no_suggest"], t["no_pencil"], t["no_flow"] = !d.suggest, !d.pencil, !d.flow
+	t["no_suggest"], t["no_pencil"], t["no_flow"], t["no_helpers"], t["no_updates"] = !d.suggest, !d.pencil, !d.flow, !d.helpers, !d.updates
 	return t, nil
 }
 
@@ -772,8 +774,10 @@ func (u *ui) settingsForm(c *column) {
 		return modelName(m)
 	})
 	label(tr("Effort"))
-	choose("effort", &d.effort, d.saved.Efforts, func(m string) string { return m })
+	choose("effort", &d.effort, d.saved.Efforts, effortName)
 	small(tr("Higher means it thinks more, and is slower and more expensive."))
+	tick("helpers", tr("Share big work out to helpers that work side by side"), &d.helpers)
+	small(tr("Only with Claude Code. You say yes to the plan first; at most 3 helpers at a time. It uses more of your subscription than one Claude."))
 
 	devHeading(tr("Suggestions while drawing"), "")(c)
 	tick("suggest", tr("When I name a shape, show suggestions from earlier boards"), &d.suggest)
@@ -791,6 +795,13 @@ func (u *ui) settingsForm(c *column) {
 	number("fade", tr("A board fades after (days)"), "30", 110)
 	number("archive", tr("Suggest archiving after (days)"), "90", 110)
 	small(tr("It is only suggested; you decide about archiving."))
+
+	devHeading(tr("Updates"), "")(c)
+	if u.update != nil {
+		c.text(u.update.line(), 13, font.Normal, "#1e1e1e")
+	}
+	tick("updates", tr("Once a day, ask GitHub for a new version"), &d.updates)
+	small(tr("Nothing is downloaded before you press Update."))
 
 	c.gap(10)
 	switch c.pills(pill{id: "dev:save", text: tr("Save"), back: purple}, pill{id: "dev:defaults", text: tr("Fill in the defaults")}) {
@@ -1394,4 +1405,20 @@ func dayText(key string) string {
 		return key
 	}
 	return fmt.Sprintf("%d %s", t.Day(), monthName(t.Month()))
+}
+
+func effortName(m string) string {
+	switch m {
+	case "low":
+		return tr("low")
+	case "medium":
+		return tr("medium")
+	case "high":
+		return tr("high")
+	case "xhigh":
+		return tr("very high")
+	case "max":
+		return tr("highest")
+	}
+	return m
 }

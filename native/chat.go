@@ -26,15 +26,17 @@ import (
 )
 
 type entry struct {
-	Role string `json:"role"` // user | assistant | tool | model | error | info
-	Text string `json:"text"`
-	n    int    // the same tool so many times in a row
+	Role   string  `json:"role"` // user | assistant | tool | model | error | info
+	Text   string  `json:"text"`
+	Helper *helper `json:"helper"` // the row of a helper (helpers.go)
+	n      int     // the same tool so many times in a row
 }
 
 type permission struct {
 	ID     string   `json:"id"`
 	Tool   string   `json:"tool"`
 	Detail string   `json:"detail"`
+	Helper string   `json:"helper"` // who asks, empty: Claude
 	Files  bool     `json:"files"`
 	Diff   []string `json:"diff"`
 }
@@ -60,7 +62,9 @@ type settings struct {
 	Models    []string `json:"models"`
 	Efforts   []string `json:"efforts"`
 	CLI       struct {
-		Note string `json:"note"`
+		Found    bool   `json:"found"`
+		LoggedIn bool   `json:"logged_in"`
+		Note     string `json:"note"`
 	} `json:"cli"`
 }
 
@@ -88,6 +92,10 @@ func (u *ui) loadChat(board string) {
 	}
 	u.chat = chat{board: board, perms: v.Permissions, running: v.Running, gear: u.chat.gear}
 	for _, e := range v.Display {
+		if e.Helper != nil {
+			u.chat.follow(e.Helper)
+			continue
+		}
 		u.chat.add(e.Role, e.Text)
 	}
 	u.chatList.Position.BeforeEnd = false
@@ -99,12 +107,17 @@ func (c *chat) add(role, text string) {
 		c.entries[n-1].n++
 		return
 	}
-	c.entries = append(c.entries, entry{role, text, 1})
+	c.entries = append(c.entries, entry{Role: role, Text: text, n: 1})
 }
 
-func (u *ui) loadSettings() {
+func (u *ui) loadSettings() { u.fetchSettings("/api/settings") }
+
+// lookForClaude lets the server check now whether Claude Code is there and signed in.
+func (u *ui) lookForClaude() { u.fetchSettings("/api/settings?check=1") }
+
+func (u *ui) fetchSettings(path string) {
 	var s settings
-	if u.c.get("/api/settings", &s) == nil {
+	if u.c.get(path, &s) == nil {
 		u.mu.Lock()
 		u.settings = &s
 		u.mu.Unlock()
@@ -156,6 +169,11 @@ func (u *ui) heard(ev serverEvent) {
 		u.chatList.Position.BeforeEnd = false
 	case "delta":
 		c.live += ev.Text
+	case "helper":
+		if ev.Helper != nil {
+			c.live = ""
+			c.follow(ev.Helper)
+		}
 	case "assistant", "tool", "model", "error":
 		if ev.Kind != "error" {
 			c.live = ""
@@ -165,7 +183,7 @@ func (u *ui) heard(ev serverEvent) {
 		c.add(ev.Kind, ev.Text)
 	case "permission":
 		c.live = ""
-		c.perms = append(c.perms, permission{ev.ID, ev.Tool, ev.Text, ev.Files, ev.Diff})
+		c.perms = append(c.perms, permission{ID: ev.ID, Tool: ev.Tool, Detail: ev.Text, Helper: ev.Who, Files: ev.Files, Diff: ev.Diff})
 	case "permission-done":
 		c.perms = slices.DeleteFunc(c.perms, func(p permission) bool { return p.ID == ev.ID })
 	case "usage":
@@ -179,7 +197,7 @@ func (u *ui) heard(ev serverEvent) {
 
 func (u *ui) heardWork(ev serverEvent) {
 	t := u.taskOn(ev.Board)
-	if t == nil && slices.Contains([]string{"user", "model", "tool", "permission", "error"}, ev.Kind) {
+	if t == nil && slices.Contains([]string{"user", "model", "tool", "helper", "permission", "error"}, ev.Kind) {
 		t = &task{Board: ev.Board}
 		u.work = append(u.work, t)
 		go u.loadWork(false) // its title
@@ -190,7 +208,7 @@ func (u *ui) heardWork(ev serverEvent) {
 	switch ev.Kind {
 	case "user":
 		t.Step = tr("started")
-	case "tool":
+	case "tool", "helper":
 		t.Step = ev.Text
 	case "model":
 		id, _, _ := strings.Cut(ev.Text, " · ")
@@ -394,7 +412,7 @@ func (u *ui) chatPanel(gtx layout.Context) {
 	m := op.Record(gtx.Ops)
 	foot := col(pad, w-2*pad, gtx.Dp(8))
 	at(gtx, pad, 0, func() {
-		hint := tr("Write to Claude… (it also sees the elements you selected)")
+		hint := tr("Write to Claude… (it sees what you select)")
 		if s := u.settings; s != nil && !s.Ready {
 			if hint = tr("First add an API key in the settings"); s.Provider == "cli" {
 				hint = tr("Claude Code is not installed: see ⚙ settings")
@@ -497,6 +515,8 @@ func (u *ui) message(k *column, i int) {
 	switch e.Role {
 	case "user", "error":
 		u.balloon(k, e.Role, e.Text)
+	case "helper":
+		u.helperRow(k, e.Helper)
 	case "assistant":
 		id := fmt.Sprint("msg:", i)
 		c := u.clickable(id)
@@ -591,6 +611,9 @@ func (u *ui) balloon(k *column, role, s string) {
 // permissionCard: Claude Code wants to write a file or run a command.
 func (u *ui) permissionCard(k *column, board string, p permission) {
 	k.box(hex("#fff9db"), "#ffd43b", 9, func(k *column) {
+		if p.Helper != "" {
+			k.text(p.Helper, 12, font.Normal, muted)
+		}
 		k.text("Claude "+p.Tool, 13, font.SemiBold, "#1e1e1e")
 		k.item(func(gtx layout.Context) layout.Dimensions {
 			return u.write(gtx, p.Detail, 12, font.Font{Typeface: "Consolas"}, "#495057", 12)
@@ -697,8 +720,9 @@ func (u *ui) settingsBox(k *column, s *settings) {
 var longPath = regexp.MustCompile(`(?:[A-Za-z]:)?[\\/][^\s:]*[\\/]([^\\/\s]+)`)
 
 func (u *ui) workStrip(gtx layout.Context) {
-	u.stripped = false
-	if len(u.work) == 0 {
+	was := u.strip
+	defer func() { u.again = u.again || u.strip != was }() // the cards make room for it
+	if u.strip = (image.Rectangle{}); len(u.work) == 0 {
 		return
 	}
 	t := u.work[0]
@@ -716,7 +740,6 @@ func (u *ui) workStrip(gtx layout.Context) {
 			t = x
 		}
 	}
-	u.stripped = true
 	here, where := t.Board == u.doc.id, ""
 	if !here {
 		where = " · " + or(t.Title, t.Board)
@@ -736,7 +759,7 @@ func (u *ui) workStrip(gtx layout.Context) {
 	} else if !u.chatOpen {
 		ps = append(ps, pill{id: "strip:chat", text: tr("Chat")})
 	}
-	u.island(gtx, &u.tags[9], func(s image.Point) image.Point { return image.Pt(u.middle()-s.X/2, u.bars+gtx.Dp(8)) }, func(gtx layout.Context) layout.Dimensions {
+	u.strip = u.island(gtx, &u.tags[9], func(s image.Point) image.Point { return image.Pt(u.middle()-s.X/2, max(u.stripTop, u.bars+gtx.Dp(8))) }, func(gtx layout.Context) layout.Dimensions {
 		h := gtx.Dp(28)
 		room := max(gtx.Dp(200), u.size.X-int(u.side()+u.right())-gtx.Dp(40))
 		m := op.Record(gtx.Ops)

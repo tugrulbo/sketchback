@@ -166,10 +166,11 @@ type mapBoardIn struct {
 
 	Recall []recallIn `json:"recall,omitempty" jsonschema:"at most 3 questions to ask the user days later ('try to remember first'); the reasons of important decisions. Left out, the existing ones stay; if you give any, give the whole list"`
 
-	Title       string    `json:"title,omitempty" jsonschema:"short name for the board; applied only if it has no name yet"`
-	Reading     []Reading `json:"reading,omitempty" jsonschema:"how you read the user's drawing, piece by piece; shown to the user on the 'How I read it' card, where they correct it. Replaces the previous reading; left out, the previous one stays"`
-	Unsure      []string  `json:"unsure,omitempty" jsonschema:"places you are not sure you read correctly, as short questions to the user (at most 3)"`
-	Suggestions []string  `json:"suggestions,omitempty" jsonschema:"your own comments: something missing, a risk, a suggestion (at most 3); not decisions"`
+	Title       string          `json:"title,omitempty" jsonschema:"short name for the board; applied only if it has no name yet"`
+	Reading     []Reading       `json:"reading,omitempty" jsonschema:"how you read the user's drawing, piece by piece; shown to the user on the 'How I read it' card, where they correct it. Replaces the previous reading; left out, the previous one stays"`
+	Unsure      []string        `json:"unsure,omitempty" jsonschema:"places you are not sure you read correctly, as short questions to the user (at most 3)"`
+	Order       []OrderQuestion `json:"order,omitempty" jsonschema:"the order matters but the drawing does not tell it: the card asks 'which comes first?' and the user presses the answer (at most 2)"`
+	Suggestions []string        `json:"suggestions,omitempty" jsonschema:"your own comments: something missing, a risk, a suggestion (at most 3); not decisions"`
 }
 
 type mapProjectIn struct {

@@ -37,16 +37,17 @@ type newDecision struct {
 }
 
 type boardMap struct {
-	Summary   string        `json:"summary"`
-	Mapped    string        `json:"mapped"` // sent back as it came
-	Reading   []reading     `json:"reading"`
-	Unsure    []string      `json:"unsure"`
-	Ideas     []string      `json:"suggestions"`
-	Decisions []string      `json:"decisions"`
-	Open      []string      `json:"open"`
-	Changes   []newDecision `json:"changes"`
-	Replies   []reply       `json:"replies"`
-	Confirmed bool          `json:"confirmed"`
+	Summary   string          `json:"summary"`
+	Mapped    string          `json:"mapped"` // sent back as it came
+	Reading   []reading       `json:"reading"`
+	Unsure    []string        `json:"unsure"`
+	Order     []orderQuestion `json:"order"`
+	Ideas     []string        `json:"suggestions"`
+	Decisions []string        `json:"decisions"`
+	Open      []string        `json:"open"`
+	Changes   []newDecision   `json:"changes"`
+	Replies   []reply         `json:"replies"`
+	Confirmed bool            `json:"confirmed"`
 	Links     []struct {
 		From, Verb, To string
 		Elements       []string
@@ -222,7 +223,7 @@ func shownReply(s string) string {
 	if side = tr(side); found {
 		return side + tr("; reason: ") + why
 	}
-	for _, start := range []string{"Recall question: ", "not so any more: "} {
+	for _, start := range []string{"Recall question: ", "not so any more: ", orderAsk} {
 		if rest, ok := strings.CutPrefix(side, start); ok {
 			return tr(start) + rest
 		}
@@ -259,6 +260,11 @@ func (u *ui) collect(m *boardMap) (out []reply) {
 				side += "; reason: " + why
 			}
 			out = append(out, reply{q, side})
+		}
+	}
+	for _, q := range m.Order {
+		if a := u.orderAnswer(q); a != "" && !m.Confirmed {
+			out = append(out, reply{q.question(), a})
 		}
 	}
 	for _, q := range append(slices.Clone(m.Unsure), "") {
@@ -321,7 +327,13 @@ func (u *ui) topButtons(gtx layout.Context) {
 		}
 		return d
 	})
-	u.topEnd = r.Max.Y
+	u.topEnd, u.stripTop = r.Max.Y, 0
+	if r.Min.Y > u.bars { // beside the tools there was no room for the buttons: the strip goes below them
+		u.stripTop = r.Max.Y + gtx.Dp(8)
+	}
+	if u.strip.Max.X > u.size.X-int(u.right())-gtx.Dp(372) { // it reaches the cards on the right
+		u.topEnd = max(u.topEnd, u.strip.Max.Y)
+	}
 }
 
 var fits = map[string][3]string{"new": {"new", "#d0ebff", "#1864ab"}, "fits": {"fits", "#d3f9d8", "#2b8a3e"}, "conflicts": {"contradicts", "#ffe3e3", "#c92a2a"},
@@ -487,6 +499,11 @@ func (u *ui) mapBody(c *column, b *boardBrain, phase string) {
 		same = append(same, a.Also+" = "+a.Name)
 	}
 	list(tr("Names I take for the same thing"), "", ink, same)
+	if !m.Confirmed {
+		for i, q := range m.Order {
+			u.orderRow(c, i, q)
+		}
+	}
 	if len(m.Unsure) > 0 && !m.Confirmed {
 		c.title(tr("I am not sure about"), "#e8590c")
 		for _, q := range m.Unsure {

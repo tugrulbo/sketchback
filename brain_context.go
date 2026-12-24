@@ -475,6 +475,7 @@ func boardLine(p BrainProject, bb BrainBoard, searched bool) string {
 	row("open questions", m.Open, 180)
 	if !m.Confirmed {
 		row("not sure about", m.Unsure, 180)
+		row("asked which comes first", m.orderAsked(), 180)
 	}
 	if len(m.Replies) > 0 {
 		sb.WriteString("     ANSWERS OF THE USER (not in the map yet): " + joinReplies(m.Replies) + "\n")

@@ -18,6 +18,12 @@ import (
 
 var gateWait = 45 * time.Second // below the 60 s answer limit of Claude Code
 
+// how the answers begin: helpers.go looks for them
+const (
+	pickedText   = "✓ the user picked:"
+	approvedText = "✓ the user approved the plan."
+)
+
 const gateSilence = 20 // after this many empty returns (~15 min) Claude stops waiting
 
 type gate struct {
@@ -174,11 +180,11 @@ func askApproval(ctx context.Context, store *Store, hub *Hub, brain *Brain, in a
 				label = o.Label
 			}
 		}
-		return textOut("✓ the user picked: %s (%s).%s\nCarry out the one picked; if there is a note change it accordingly. Do not delete the other options (the user compares). "+
+		return textOut(pickedText+" %s (%s).%s\nCarry out the one picked; if there is a note change it accordingly. Do not delete the other options (the user compares). "+
 			"Write the decision with map_board decisions.", label, pick, note), nil
 	}
 	if g.answer == "approve" {
-		return textOut("✓ the user approved the plan.%s\nCarry it out now. Set status:\"doing\" on the box you start, status:\"done\" on a finished one and tie it to its place in the code with code:\"file:line\" "+
+		return textOut(approvedText+"%s\nCarry it out now. Set status:\"doing\" on the box you start, status:\"done\" on a finished one and tie it to its place in the code with code:\"file:line\" "+
 			"(apply_ops update). If the plan changes ask_approval again.", note), nil
 	}
 	out, err := readBoard(ctx, store, hub, brain, getBoardIn{Board: in.Board, small: true}, false)

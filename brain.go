@@ -34,11 +34,13 @@ type BoardMap struct {
 	Mapped        time.Time `json:"mapped"`
 	SourceVersion string    `json:"source_version,omitempty"`
 
-	Reading     []Reading `json:"reading,omitempty"`     // how it read the drawing ("How I read it")
-	Unsure      []string  `json:"unsure,omitempty"`      // places it is not sure it read correctly
-	Suggestions []string  `json:"suggestions,omitempty"` // Claude's comment
-	Replies     []Reply   `json:"replies,omitempty"`     // the user's answers; worked in at the next mapping
-	Confirmed   bool      `json:"confirmed,omitempty"`   // the user said "correct"
+	Reading     []Reading       `json:"reading,omitempty"`     // how it read the drawing ("How I read it")
+	Unsure      []string        `json:"unsure,omitempty"`      // places it is not sure it read correctly
+	Suggestions []string        `json:"suggestions,omitempty"` // Claude's comment
+	Order       []OrderQuestion `json:"order,omitempty"`       // which comes first? (order.go)
+	Ordered     []string        `json:"ordered,omitempty"`     // questions about the order the user answered
+	Replies     []Reply         `json:"replies,omitempty"`     // the user's answers; worked in at the next mapping
+	Confirmed   bool            `json:"confirmed,omitempty"`   // the user said "correct"
 }
 
 type ProjectMap struct {
@@ -197,6 +199,7 @@ func (b *Brain) MapBoard(in mapBoardIn) ([]Reply, error) {
 	m := &BoardMap{Summary: strings.TrimSpace(in.Summary), Concepts: cleanList(in.Concepts),
 		Decisions: cleanList(in.Decisions), Open: cleanList(in.Open), Links: links, Mapped: time.Now(),
 		Unsure: cleanList(in.Unsure), Suggestions: cleanList(in.Suggestions), SourceVersion: in.SourceVersion}
+	m.Order = cleanOrder(v.Elements, in.Order)
 	for _, r := range in.Reading {
 		if r.Text = strings.TrimSpace(r.Text); r.Text == "" {
 			continue
@@ -235,7 +238,8 @@ func (b *Brain) MapBoard(in mapBoardIn) ([]Reply, error) {
 	findProofs(m.Links, v.Elements, names)
 	if old != nil {
 		m.Reading = keepReading(m.Reading, old.Reading, in.Changed)
-		m.Confirmed = old.Confirmed && !old.stale(in.SourceVersion) && len(in.Reading)+len(m.Unsure)+len(in.Changed)+len(same) == 0 && len(m.Decisions) == len(old.Decisions) &&
+		m.settleOrder(old)
+		m.Confirmed = old.Confirmed && !old.stale(in.SourceVersion) && len(in.Reading)+len(m.Unsure)+len(m.Order)+len(in.Changed)+len(same) == 0 && len(m.Decisions) == len(old.Decisions) &&
 			!slices.ContainsFunc(m.Links, func(l Link) bool { return l.Confirmed == nil })
 	}
 	changes, commit, err := b.applyChangesLocked(v.Project, in.Board, m, in.Changed)

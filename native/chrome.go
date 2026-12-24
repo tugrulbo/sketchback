@@ -329,14 +329,19 @@ func wrap(gtx layout.Context, gap, n int, item func(gtx layout.Context, i int) l
 	return layout.Dimensions{Size: image.Pt(width, y+row)}
 }
 
-func (u *ui) panel(gtx layout.Context) {
+func (u *ui) panelShown() bool {
 	sel := u.selected()
 	if u.doc == nil || u.typing != nil || u.card != "" && u.card != "ask" || u.act != nil && u.act.kind != "erase" && len(sel) == 0 {
+		return false
+	}
+	return len(sel) > 0 || !strings.Contains("|select|hand|eraser|comment|", "|"+u.tool+"|")
+}
+
+func (u *ui) panel(gtx layout.Context) {
+	if !u.panelShown() {
 		return
 	}
-	if len(sel) == 0 && strings.Contains("|select|hand|eraser|comment|", "|"+u.tool+"|") {
-		return
-	}
+	sel := u.selected()
 	types := map[string]bool{}
 	pens := false
 	for _, e := range sel {

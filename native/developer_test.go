@@ -64,6 +64,7 @@ func TestSettingsPage(t *testing.T) {
 	}
 	w.push("dev:model:claude-opus-5-6")
 	w.push("dev:suggest")
+	w.push("dev:helpers")
 	w.typeIn("dev:days", "1, üç")
 	saves := func() string {
 		w.f.Lock()
@@ -79,7 +80,7 @@ func TestSettingsPage(t *testing.T) {
 	w.typeIn("dev:fade", "12")
 	w.push("dev:save")
 	w.soon("saved", func() bool { return w.u.dev.note == "Saved, it holds at once." })
-	for _, want := range []string{`"model":"claude-opus-5-6"`, `"effort":"high"`, `"no_suggest":true`, `"no_flow":true`, `"no_source_check":true`, `"recall_days":[1,4,9]`, `"fade_days":12`, `"archive_days":90`, `"recall_invite":true`} {
+	for _, want := range []string{`"model":"claude-opus-5-6"`, `"effort":"high"`, `"no_suggest":true`, `"no_helpers":true`, `"no_flow":true`, `"no_source_check":true`, `"recall_days":[1,4,9]`, `"fade_days":12`, `"archive_days":90`, `"recall_invite":true`} {
 		if !strings.Contains(saves(), want) {
 			t.Errorf("%s was not sent: %s", want, saves())
 		}

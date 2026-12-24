@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -583,12 +584,13 @@ type timeEvent struct {
 	Title  string    `json:"title"`
 	Detail string    `json:"detail,omitempty"`
 	File   string    `json:"file,omitempty"`
-	State  string    `json:"state,omitempty"` // ok | fail | wait (waiting for permission) | run (running) | denied (refused)
-	Step   int       `json:"step,omitempty"`  // step in the chat log (from 1): diff / output
-	Perm   string    `json:"perm,omitempty"`  // card of the step waiting for permission (cli.go Permission.ID)
-	Rev    string    `json:"rev,omitempty"`   // commit
-	IDs    []string  `json:"ids,omitempty"`   // elements that changed in that step
-	At     string    `json:"at"`              // for the state of the board then (BoardAt): time of the last change in the event, ns
+	State  string    `json:"state,omitempty"`  // ok | fail | wait (waiting for permission) | run (running) | denied (refused)
+	Step   int       `json:"step,omitempty"`   // step in the chat log (from 1): diff / output
+	Perm   string    `json:"perm,omitempty"`   // card of the step waiting for permission (cli.go Permission.ID)
+	Rev    string    `json:"rev,omitempty"`    // commit
+	IDs    []string  `json:"ids,omitempty"`    // elements that changed in that step
+	Helper string    `json:"helper,omitempty"` // box of the part, when a helper did it (helpers.go)
+	At     string    `json:"at"`               // for the state of the board then (BoardAt): time of the last change in the event, ns
 }
 
 // stepTitle is one step of the timeline on one line.
@@ -628,6 +630,7 @@ var readTools = map[string]bool{"Read": true, "Grep": true, "Glob": true, "LS": 
 func (s *Store) Timeline(board string, chat []ChatEntry) []timeEvent {
 	var out []timeEvent
 	root, _, _ := s.boardRoot(board) // old steps have full paths in their text: shortened to the project root
+	helpers := helperTitles(chat)
 	for i, e := range chat {
 		if e.Time.IsZero() {
 			continue
@@ -644,6 +647,16 @@ func (s *Store) Timeline(board string, chat []ChatEntry) []timeEvent {
 			ev := timeEvent{Time: e.Time, Kind: "claude", Title: relTo(root, stepTitle(e)), File: e.File, Step: i + 1}
 			if readTools[tool] {
 				ev.Kind = "read"
+			}
+			if h := cmp.Or(e.Helper, helpers[e.By]); h != nil {
+				if e.Helper != nil {
+					ev.Title = h.title()
+				} else {
+					ev.Title = h.name() + " · " + ev.Title
+				}
+				if h.Box != "" {
+					ev.IDs, ev.Helper = []string{h.Box}, h.Box
+				}
 			}
 			if e.Out != "" || e.Err {
 				ev.State = "ok"

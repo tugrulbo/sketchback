@@ -115,6 +115,9 @@ func (s *signalBook) add(x signal) {
 }
 
 func (s *signalBook) addLocked(x signal) {
+	if x.Board == exampleBoard { // example.go
+		return
+	}
 	x.ID, x.Time = newID(), time.Now()
 	x.trim()
 	s.list = append(s.list, x)

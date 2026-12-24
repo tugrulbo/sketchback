@@ -67,6 +67,7 @@ func (u *ui) changeLanguage(lang string) {
 	}
 	go u.loadSettings()
 	go u.loadBrain()
+	u.loadTime() // names of days, and what happened in words of the server
 	u.poke()
 }
 

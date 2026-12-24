@@ -65,6 +65,9 @@ func mapRequest(board string) string {
    - recall: if an important decision was made 1-3 short questions to ask days later (why, what follows from it). If you do not know
      the reason do not write any.
    - unsure: places you are not sure about, at most 3 short questions. Do not invent, ask. suggestions: your comments, at most 3.
+   - order: at most 2, when steps or parts stand side by side, the order matters for the work and neither arrows, numbers nor words tell it: the
+     card asks which comes first and the user presses the answer. Do not ask when the drawing tells it or it changes nothing. An answer
+     ("a → b") goes into links ("a → comes first, then → b", in the user's language); "the order does not matter" goes into decisions.
    - open_questions: new open questions of the project; take out answered ones with remove. title: a short name if the board is still called "%s".
 3. If the user stated a lasting way of working (kind: work) or the meaning of a mark (kind: mark, e.g. "★ means important")
    send it to the Rules card for approval with propose_rule. Put the user's words in why and this board in board.

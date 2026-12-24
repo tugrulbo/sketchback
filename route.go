@@ -157,6 +157,15 @@ func pickModel(setting, text, shown string) (model, why string) {
 	return sonnetModel, tr("drawing, corrections")
 }
 
+// isBig says whether the request is work worth sharing out (helpers.go): what the rules give to Opus, unless a smaller model was picked by hand.
+func isBig(setting, text, shown string) bool {
+	if setting == haikuModel || setting == sonnetModel {
+		return false
+	}
+	model, _ := pickModel(autoModel, text, shown)
+	return model == opusModel
+}
+
 // stripThinking drops thinking blocks from earlier turns: they are signed by the model that wrote them, so when the
 // next request goes to another model they are left out (the API allows omitting earlier turns' thinking).
 func stripThinking(raw []json.RawMessage) []json.RawMessage {

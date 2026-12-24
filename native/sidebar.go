@@ -74,6 +74,9 @@ func (u *ui) sideRows() []sideRow {
 		rows = append(rows, sideRow{kind: "nav", id: "review", text: tr("Review"), count: b.Count})
 	}
 	rows = append(rows, sideRow{kind: "nav", id: "rules", text: tr("Rules"), count: asked}, sideRow{kind: "nav", id: "dev", text: tr("Settings")})
+	if u.update.news() {
+		rows = append(rows, sideRow{kind: "nav", id: "update", text: fmt.Sprintf(tr("New version %s"), bareVersion(u.update.Latest))})
+	}
 	for _, p := range u.projects {
 		rows = append(rows, sideRow{kind: "project", id: p.ID, text: p.Title, project: p.ID})
 		if u.collapsed(p) {
@@ -254,7 +257,10 @@ func (u *ui) sideRow(gtx layout.Context, r sideRow) layout.Dimensions {
 		sign = "+"
 	case "nav":
 		id = "side:" + r.id
-		sign = map[string]string{"brain": "✺", "recall": "?", "review": "☑", "rules": "§", "dev": "⚙"}[r.id]
+		sign = map[string]string{"brain": "✺", "recall": "?", "review": "☑", "rules": "§", "dev": "⚙", "update": "↑"}[r.id]
+		if r.id == "update" {
+			ink, weight = "#862e9c", font.SemiBold
+		}
 		if u.dev != nil && r.id == "dev" || u.dev == nil && (r.id == "brain" && u.brainOn || r.id != "brain" && u.card == r.id) {
 			back = chosen
 		}
@@ -391,6 +397,10 @@ func (u *ui) sideClick(r sideRow) {
 			return
 		}
 		u.closeDeveloper()
+		if r.id == "update" {
+			u.updateOpen = !u.updateOpen
+			return
+		}
 		if r.id != "brain" {
 			u.openCard(r.id)
 		} else {
@@ -409,8 +419,8 @@ func (u *ui) sideClick(r sideRow) {
 }
 
 // newBoard opens an empty board with the pen in hand. Without a project: in the one of the open board. An empty board
-// without a name is used again.
-func (u *ui) newBoard(project string) {
+// without a name is used again. then runs when the board is there.
+func (u *ui) newBoard(project string, then ...func()) {
 	u.finishTyping()
 	if p := u.projectOf(); project == "" && p != nil {
 		project = p.ID
@@ -444,6 +454,9 @@ func (u *ui) newBoard(project string) {
 		}
 		u.goTo(id)
 		u.setTool("pen")
+		for _, f := range then {
+			f()
+		}
 	}()
 }
 

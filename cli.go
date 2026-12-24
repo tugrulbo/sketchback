@@ -115,10 +115,11 @@ func refreshCLI() {
 
 type Permission struct {
 	ID     string   `json:"id"`
-	Tool   string   `json:"tool"`            // the request: "edit a file"
-	Detail string   `json:"detail"`          // relative to the project folder: convert.go, go test ./...
-	Files  bool     `json:"files,omitempty"` // writing a file inside the project: "always allow in this work" can be chosen
-	Diff   []string `json:"diff,omitempty"`  // what will change: lines "-old" / "+new" (project.go permDiff)
+	Tool   string   `json:"tool"`             // the request: "edit a file"
+	Detail string   `json:"detail"`           // relative to the project folder: convert.go, go test ./...
+	Files  bool     `json:"files,omitempty"`  // writing a file inside the project: "always allow in this work" can be chosen
+	Helper string   `json:"helper,omitempty"` // the helper that asks (helpers.go)
+	Diff   []string `json:"diff,omitempty"`   // what will change: lines "-old" / "+new" (project.go permDiff)
 	name   string   // short name of the tool (toolShort): which step of the timeline waits for permission (project.go markLive)
 	answer chan answer
 }
@@ -166,7 +167,7 @@ func (p *permissionBook) remove(board string, x *Permission) {
 }
 
 // ask opens the card and waits for the user's answer; if the chat stops or time runs out the answer is no.
-func (a *Agent) askPermission(ctx context.Context, board, tool string, input json.RawMessage) bool {
+func (a *Agent) askPermission(ctx context.Context, board, tool, call string, input json.RawMessage) bool {
 	dir := a.workDir(board)
 	files := editTools[tool] && inDir(dir, inputPath(input))
 	a.mu.Lock()
@@ -180,9 +181,10 @@ func (a *Agent) askPermission(ctx context.Context, board, tool string, input jso
 	if !ok {
 		label = tr("do this: ") + toolLabel(toolShort(tool))
 	}
+	who := a.helperOf(ctx, board, call)
 	permissions.mu.Lock()
 	permissions.n++
-	x := &Permission{ID: fmt.Sprintf("perm-%d", permissions.n), Tool: fmt.Sprintf(tr("wants to %s"), label), Detail: toolDetail(tool, input, 400, dir), Files: files, Diff: permDiff(tool, input, dir), answer: make(chan answer, 1), name: toolShort(tool)}
+	x := &Permission{ID: fmt.Sprintf("perm-%d", permissions.n), Tool: fmt.Sprintf(tr("wants to %s"), label), Detail: toolDetail(tool, input, 400, dir), Files: files, Helper: who, Diff: permDiff(tool, input, dir), answer: make(chan answer, 1), name: toolShort(tool)}
 	permissions.pending[board] = append(permissions.pending[board], x)
 	permissions.mu.Unlock()
 	a.hub.Broadcast(board, Op{"type": "timeline", "board": board}) // the step turns into "waiting for permission"
@@ -191,7 +193,7 @@ func (a *Agent) askPermission(ctx context.Context, board, tool string, input jso
 		a.emit(board, "permission-done", "", "id", x.ID)
 		a.hub.Broadcast(board, Op{"type": "timeline", "board": board})
 	}()
-	a.emit(board, "permission", x.Detail, "id", x.ID, "tool", x.Tool, "files", x.Files, "diff", x.Diff)
+	a.emit(board, "permission", x.Detail, "id", x.ID, "tool", x.Tool, "files", x.Files, "diff", x.Diff, "who", x.Helper)
 	timer := time.NewTimer(permissionWait)
 	defer timer.Stop()
 	select {
@@ -353,13 +355,20 @@ func newAppMCPHandler(agent *Agent) http.Handler {
 			var in struct {
 				Tool  string          `json:"tool_name"`
 				Input json.RawMessage `json:"input"`
+				Call  string          `json:"tool_use_id"`
 			}
 			_ = json.Unmarshal(req.Params.Arguments, &in)
 			if len(in.Input) == 0 {
 				in.Input = json.RawMessage("{}")
 			}
-			out := map[string]any{"behavior": "deny", "message": "the user did not allow it"}
-			if agent.askPermission(agent.runContext(board, ctx), board, in.Tool, in.Input) {
+			no := ""
+			if in.Tool == "Agent" || in.Tool == "Task" {
+				no = agent.askHelper(agent.runContext(board, ctx), board, in.Input)
+			} else if !agent.askPermission(agent.runContext(board, ctx), board, in.Tool, in.Call, in.Input) {
+				no = "the user did not allow it"
+			}
+			out := map[string]any{"behavior": "deny", "message": no}
+			if no == "" {
 				out = map[string]any{"behavior": "allow"}
 				if len(in.Input) < 30000 {
 					out["updatedInput"] = in.Input
@@ -380,7 +389,13 @@ type cliLine struct {
 	Type      string `json:"type"`
 	Subtype   string `json:"subtype"`
 	SessionID string `json:"session_id"`
-	Message   struct {
+	Parent    string `json:"parent_tool_use_id"` // set on the lines of a helper: the call that started it
+	// a helper in the background (helpers.go): task_notification tells its end
+	Call       string          `json:"tool_use_id"`
+	Status     string          `json:"status"`
+	Summary    string          `json:"summary"`
+	CallResult json.RawMessage `json:"tool_use_result"`
+	Message    struct {
 		Content []struct {
 			Type      string          `json:"type"`
 			Text      string          `json:"text"`
@@ -410,7 +425,7 @@ type cliLine struct {
 }
 
 // cliArgs are the flags for claude -p; temporary files (MCP settings, extra instructions) are written to dir.
-func cliArgs(dir, board, session, model, addr string) ([]string, error) {
+func cliArgs(dir, board, session, model, addr string, helpers bool) ([]string, error) {
 	mcpConfig := map[string]any{"mcpServers": map[string]any{
 		mcpName:    map[string]string{"type": "http", "url": "http://" + addr + "/mcp"},
 		appMCPName: map[string]string{"type": "http", "url": "http://" + addr + "/mcp/app?board=" + board},
@@ -418,11 +433,14 @@ func cliArgs(dir, board, session, model, addr string) ([]string, error) {
 	data, _ := json.Marshal(mcpConfig)
 	_, port, _ := strings.Cut(addr, ":") // two servers (program + trial) may work with the same board id
 	configPath := filepath.Join(dir, "mcp-"+port+"-"+board+".json")
-	promptPath := filepath.Join(dir, "system.md")
+	promptPath, system := filepath.Join(dir, "system.md"), cliSystem
+	if helpers {
+		promptPath, system = filepath.Join(dir, "system-helpers.md"), cliSystem+helperSystem
+	}
 	if err := os.WriteFile(configPath, data, 0o600); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(promptPath, []byte(cliSystem), 0o600); err != nil {
+	if err := os.WriteFile(promptPath, []byte(system), 0o600); err != nil {
 		return nil, err
 	}
 	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
@@ -435,6 +453,13 @@ func cliArgs(dir, board, session, model, addr string) ([]string, error) {
 	}
 	if session != "" {
 		args = append(args, "--resume", session)
+	}
+	if helpers {
+		more, err := helperArgs(dir, port+"-"+board)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, more...)
 	}
 	return args, nil
 }
@@ -493,12 +518,18 @@ func (a *Agent) runCLI(ctx context.Context, board, text, shown string, set Setti
 	if addr == "" {
 		addr = defaultAddr
 	}
-	args, err := cliArgs(work, board, cf.CLISession, set.Model, addr)
+	run := &helperRun{offered: set.Helpers && knowsHelpers(cliVersion(info.Path))}
+	defer a.openHelpers(board, run)()
+	cf.Helpers = run.offered
+	args, err := cliArgs(work, board, cf.CLISession, set.Model, addr, run.offered)
 	if err != nil {
 		return err
 	}
 	cmd := hidden(exec.CommandContext(ctx, info.Path, args...))
 	cmd.Dir = a.workDir(board)
+	if run.offered {
+		cmd.Env = append(os.Environ(), helperEnv...)
+	}
 	cmd.Stdin = strings.NewReader(prompt.String())
 	var stderr tailBuffer
 	cmd.Stderr = &stderr
@@ -512,6 +543,21 @@ func (a *Agent) runCLI(ctx context.Context, board, text, shown string, set Setti
 	}
 	var result *cliLine
 	steps := map[string]int{} // tool_use id → its place in the chat log
+	end := func(id, state, out string) {
+		i, ok := steps[id]
+		if !ok || cf.Display[i].Helper == nil || cf.Display[i].Helper.State != "run" {
+			return
+		}
+		e := &cf.Display[i]
+		e.Helper.State, e.Helper.Step, e.Out, e.Err = state, "", shorten(out, stepOutMax), state == "fail"
+		a.save(board, cf)
+		a.tellHelper(board, e.Helper, true)
+	}
+	defer func() { // the work ended or was stopped before a helper told its end
+		for id := range steps {
+			end(id, "stop", tr("stopped"))
+		}
+	}()
 	scan := bufio.NewScanner(stdout)
 	scan.Buffer(make([]byte, 64*1024), 16<<20)
 	for scan.Scan() {
@@ -524,6 +570,9 @@ func (a *Agent) runCLI(ctx context.Context, board, text, shown string, set Setti
 		}
 		switch l.Type {
 		case "system":
+			if l.Subtype == "task_notification" {
+				end(l.Call, cmp.Or(map[string]string{"completed": "ok", "stopped": "stop"}[l.Status], "fail"), l.Summary)
+			}
 			if l.Subtype == "init" {
 				for _, s := range l.MCPServers {
 					if s.Name == mcpName && s.Status != "connected" {
@@ -533,14 +582,14 @@ func (a *Agent) runCLI(ctx context.Context, board, text, shown string, set Setti
 				}
 			}
 		case "stream_event":
-			if l.Event.Type == "content_block_delta" && l.Event.Delta.Type == "text_delta" {
+			if l.Parent == "" && l.Event.Type == "content_block_delta" && l.Event.Delta.Type == "text_delta" {
 				a.emit(board, "delta", l.Event.Delta.Text)
 			}
 		case "assistant":
 			for _, b := range l.Message.Content {
 				switch b.Type {
 				case "text":
-					if s := strings.TrimSpace(b.Text); s != "" {
+					if s := strings.TrimSpace(b.Text); s != "" && l.Parent == "" {
 						show("assistant", s)
 						a.emit(board, "assistant", s)
 					}
@@ -549,22 +598,56 @@ func (a *Agent) runCLI(ctx context.Context, board, text, shown string, set Setti
 					if d := toolDetail(b.Name, b.Input, 80, cmd.Dir); d != "" {
 						entry += " · " + d
 					}
-					cf.Display = append(cf.Display, stepEntry(entry, b.Name, b.Input, cmd.Dir))
+					e := stepEntry(entry, b.Name, b.Input, cmd.Dir)
+					var boss *helper
+					if i, ok := steps[l.Parent]; ok {
+						boss = cf.Display[i].Helper
+					}
+					if boss == nil && (b.Name == "Agent" || b.Name == "Task") {
+						e.Helper = newHelper(b.ID, b.Input)
+					} else if l.Parent != "" {
+						e.By = l.Parent
+					}
+					cf.Display = append(cf.Display, e)
 					steps[b.ID] = len(cf.Display) - 1
-					a.emit(board, "tool", toolLabel(entry))
+					switch {
+					case e.Helper != nil:
+						a.tellHelper(board, e.Helper, true)
+					case boss != nil:
+						a.mu.Lock()
+						run.by[b.ID] = boss
+						a.mu.Unlock()
+						boss.Step, boss.Steps = stepTitle(e), boss.Steps+1
+						a.tellHelper(board, boss, false)
+					case e.By == "":
+						a.emit(board, "tool", toolLabel(entry))
+					}
 					a.save(board, cf) // save in between during long work
 				}
 			}
 		case "user": // tool results: command output goes to the timeline
 			for _, b := range l.Message.Content {
 				if i, ok := steps[b.ToolUseID]; ok && b.Type == "tool_result" && i < len(cf.Display) {
-					cf.Display[i].Out = shorten(resultText(b.Content), stepOutMax)
+					text := resultText(b.Content)
+					if cf.Display[i].Helper != nil {
+						if !launched(l.CallResult, text) {
+							end(b.ToolUseID, map[bool]string{true: "fail", false: "ok"}[b.IsError], text)
+						}
+						continue
+					}
+					a.mu.Lock()
+					run.heard(cf.Display[i].Tool, text)
+					a.mu.Unlock()
+					cf.Display[i].Out = shorten(text, stepOutMax)
 					cf.Display[i].Err = b.IsError
 					a.hub.Broadcast(board, Op{"type": "timeline", "board": board})
 				}
 			}
 		case "result":
 			l := l
+			if result != nil { // helpers came back: Claude Code took another turn to put their work together
+				l.Turns += result.Turns
+			}
 			result = &l
 		}
 	}

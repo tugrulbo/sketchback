@@ -837,7 +837,7 @@ func (s *Store) applyLocked(b *Board, ops []Op, origin, author string, before []
 	} else {
 		s.scheduleSaveLocked(b)
 	}
-	if changed { // timeline: only a change that lasts (a drawing of the window that could not be written is taken back)
+	if changed && origin != markOrigin { // timeline: only a change that lasts (a drawing of the window that could not be written is taken back)
 		s.journalLocked(b, author, out, added, prev)
 	}
 	s.hub.Broadcast(b.ID, msg)

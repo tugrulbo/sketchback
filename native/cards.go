@@ -456,7 +456,7 @@ func (u *ui) field(gtx layout.Context, id, hint string, lines int) (sent bool, d
 	if e.Len() == 0 {
 		free := in
 		free.Constraints.Min = image.Point{}
-		u.para(free, hint, size, font.Normal, "#adb5bd")
+		u.write(free, hint, size, font.Font{Typeface: "Segoe UI"}, "#adb5bd", lines) // what does not fit is cut with …
 	}
 	ink := func(c string, a uint8) op.CallOp {
 		m := op.Record(gtx.Ops)

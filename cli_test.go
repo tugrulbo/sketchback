@@ -25,10 +25,18 @@ func TestMain(m *testing.M) {
 }
 
 func fakeClaude() {
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		fmt.Println("2.1.354 (Claude Code)")
+		return
+	}
 	prompt, _ := io.ReadAll(os.Stdin)
 	_ = os.WriteFile(os.Getenv("FAKE_CLAUDE_LOG"), []byte(strings.Join(os.Args[1:], "\n")+"\n---\n"+string(prompt)), 0o600)
 	if strings.Contains(string(prompt), "hata") {
 		fmt.Println(`{"type":"result","subtype":"success","is_error":true,"result":"Invalid API key · Please run /login","session_id":"s1"}`)
+		return
+	}
+	if os.Getenv("FAKE_CLAUDE_HELPERS") == "1" {
+		fakeHelpers()
 		return
 	}
 	lines := []string{

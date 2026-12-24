@@ -92,37 +92,41 @@ type ui struct {
 	bench           *bench
 
 	// Claude
-	live       bool   // on the event stream
-	leave      func() // the stream of the board that is open
-	layer      *pencilLayer
-	listClosed bool // the list of suggestions
-	lit        map[string]bool
-	litNext    map[string]bool
-	chat       chat
-	chatOpen   bool
-	focusChat  bool
-	chatList   layout.List
-	settings   *settings
-	work       []*task
-	stripped   bool // the work strip is shown
-	gate       *gate
-	gateDone   string // answered
-	gateError  string
-	gateFit    bool
-	overGate   bool
-	brain      map[string]*boardBrain
-	drawn      int    // counts changes of the drawing
-	sending    string // the board that waits to be read
-	mapOpen    bool
-	mapBoard   string
-	mapSeen    string // the map the user has seen
-	mapKnown   bool   // the brain has told about this board
-	mapError   string
-	picks      map[string]string
-	editors    map[string]*widget.Editor
-	scrolls    map[string]*widget.List
-	keysTaken  bool       // a text field has the keys
-	dev        *developer // the page of settings and measurements, when it is open
+	live        bool   // on the event stream
+	leave       func() // the stream of the board that is open
+	layer       *pencilLayer
+	listClosed  bool // the list of suggestions
+	lit         map[string]bool
+	litNext     map[string]bool
+	chat        chat
+	chatOpen    bool
+	focusChat   bool
+	chatList    layout.List
+	settings    *settings
+	work        []*task
+	strip       image.Rectangle // what Claude does, under the tools (chat.go); empty when nothing
+	stripTop    int             // where it begins
+	gate        *gate
+	gateDone    string // answered
+	gateError   string
+	gateFit     bool
+	overGate    bool
+	brain       map[string]*boardBrain
+	drawn       int    // counts changes of the drawing
+	sending     string // the board that waits to be read
+	mapOpen     bool
+	mapBoard    string
+	mapSeen     string // the map the user has seen
+	mapKnown    bool   // the brain has told about this board
+	mapError    string
+	update      *updateInfo
+	updateOpen  bool // the card of the new version (update.go)
+	startClosed bool // the card of the example board (start.go)
+	picks       map[string]string
+	editors     map[string]*widget.Editor
+	scrolls     map[string]*widget.List
+	keysTaken   bool       // a text field has the keys
+	dev         *developer // the page of settings and measurements, when it is open
 
 	// the project area
 	area       *workspace // of the open board
@@ -204,7 +208,7 @@ func (u *ui) refresh() {
 func (u *ui) open(d *doc) {
 	u.doc, u.act, u.draft, u.typing, u.turning = d, nil, nil, nil, nil
 	u.sel, u.sentSel, u.fitNext, u.stale = map[string]bool{}, []string{}, true, true
-	u.gate, u.chat, u.listClosed = nil, chat{gear: u.chat.gear}, false
+	u.gate, u.chat, u.listClosed = nil, chat{gear: u.chat.gear}, d.id == exampleBoard // there it would lie on the drawing
 	u.newMap()
 	u.p.states, u.ghosts, u.arriving, u.flow, u.tourNew, u.exporting, u.inviteOn = nil, nil, nil, false, false, false, d.id
 	if u.card == "ask" || u.card == "code" {
@@ -342,9 +346,10 @@ func (u *ui) fit() {
 		u.fitArea(x0, y0, x1, y1, 60*u.scale, 60*u.scale)
 		return
 	}
-	w, h := float64(u.size.X)-u.side()-u.right(), float64(u.size.Y-u.ceiling())
+	left := u.side() + u.startWidth()
+	w, h := float64(u.size.X)-left-u.right(), float64(u.size.Y-u.ceiling())
 	z := math.Min(u.scale, math.Min(w/(x1-x0), h/(y1-y0)))
-	u.view = view{u.side() + (w-(x1-x0)*z)/2 - x0*z, float64(u.ceiling()) + (h-(y1-y0)*z)/2 - y0*z, z}
+	u.view = view{left + (w-(x1-x0)*z)/2 - x0*z, float64(u.ceiling()) + (h-(y1-y0)*z)/2 - y0*z, z}
 }
 
 func (u *ui) zoomAt(x, y, k float64) {
@@ -421,6 +426,7 @@ func (u *ui) frame(gtx layout.Context) {
 	case u.brainOn:
 		u.zoombar(gtx)
 		u.brainBar(gtx)
+		u.updateCard(gtx)
 	case hidden:
 	case u.play != nil:
 		u.zoombar(gtx)
@@ -429,6 +435,7 @@ func (u *ui) frame(gtx layout.Context) {
 		u.toolbar(gtx)
 		u.zoombar(gtx)
 		u.panel(gtx)
+		u.startCard(gtx)
 		u.topButtons(gtx)
 		u.pencilBar(gtx)
 		u.suggestions(gtx)
@@ -436,6 +443,7 @@ func (u *ui) frame(gtx layout.Context) {
 			u.mapCard(gtx)
 		}
 		u.talkCard(gtx)
+		u.updateCard(gtx) // the user opened it: over the others
 		u.exportMenu(gtx)
 	}
 	if u.doc != nil && !u.brainOn {

@@ -238,6 +238,9 @@ func (b *Brain) Archive(board string, on bool) error {
 			b.data.Archived = map[string]time.Time{}
 		}
 		b.data.Archived[board] = time.Now()
+		if board == exampleBoard {
+			delete(b.data.Boards, board) // what Claude read from the example is not knowledge about the user
+		}
 	} else {
 		delete(b.data.Archived, board)
 		b.seenLocked(board)

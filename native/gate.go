@@ -71,8 +71,8 @@ func (u *ui) gateCard(gtx layout.Context) {
 	answer := ""
 	r := u.island(gtx, tag, func(s image.Point) image.Point {
 		y := u.bars + gtx.Dp(22)
-		if u.stripped {
-			y = u.bars + gtx.Dp(54)
+		if !u.strip.Empty() {
+			y = u.strip.Max.Y + gtx.Dp(10)
 		}
 		if len(g.Options) > 0 {
 			if y = u.size.Y - s.Y - gtx.Dp(64); len(u.doc.pencil) > 0 {

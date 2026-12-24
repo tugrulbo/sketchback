@@ -35,6 +35,9 @@ type serverEvent struct {
 	Kind, Text, ID, Tool string
 	Files                bool
 	Diff                 []string
+	Who                  string // the helper that asks for permission
+	Helper               *helper
+	Update               *updateInfo
 
 	Tour *tour
 
@@ -174,6 +177,8 @@ func (u *ui) happened(ev serverEvent) {
 			u.goTo(ev.Board)
 			u.say(tr("Claude opened this board"))
 		}
+	case "update":
+		u.update = ev.Update
 	case "language":
 		u.changeLanguage(ev.Language)
 	case "chat":
@@ -198,6 +203,7 @@ func (u *ui) loadClaude(board string) {
 	u.loadChat(board)
 	u.loadWork(true)
 	u.loadSettings()
+	u.loadUpdate()
 	u.loadBrain()
 }
 
