@@ -118,3 +118,5 @@ The whole list is in `elementGuide` (`mcp.go`).
 
 `docs/index.html` is served by GitHub Pages (`main`, `/docs`): one file, with pictures in `docs/site/`. The drawings are SVG
 exports of the app. Its drawing area follows the rules of `native/recognize.go`; when they change, change the script too.
+The workspace gallery uses example-data native screenshots; the download link always targets the latest published release.
+`.github/workflows/build.yml` validates stable version tags against `CHANGELOG.md` and publishes the verified Windows ZIP and checksum only after checks pass. See `docs/releasing.md` for the release checklist and updater package contract.

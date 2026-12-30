@@ -1,0 +1,32 @@
+# Changelog
+
+The [GitHub Releases page](https://github.com/tugrulbo/sketchback/releases) is the source of truth for published builds. A version listed here may be in preparation; it is not available for download until its release is published.
+
+## [1.1.0]
+
+### Workspace
+
+- A new shared header with Canvas, Brain and Develop modes, board search and AI connection status.
+- A drawing-focused Canvas with a floating toolbar, compact style controls and quick actions on empty boards.
+- Brain project and board cards, knowledge status colours, and a detail inspector for summaries, decisions and open questions.
+- Develop mode with an adaptive timeline and editor layout. Switching modes keeps open project tabs and drafts intact.
+- AI conversation with a multi-line composer, starter prompts that do not send automatically, refreshed messages and permission cards.
+- Settings category navigation and direct access to connection controls; guided first start with progress based on completed actions.
+
+### Working with Claude
+
+- Plan-approved parallel helpers for larger work, with their progress shown on the board.
+- Questions that help establish the order of steps when a drawing is ambiguous.
+- First-start example board and a walkthrough to learn the drawing and approval flow.
+
+### Installation and updates
+
+- Stable release builds can check for new versions and download a verified update after the user approves it.
+- Release packaging retains the `sketchback-windows.zip` name and the executable names used by existing installations.
+- Refresh the project website and README with native workspace screenshots and current installation instructions.
+
+## [1.0.0]
+
+- Initial Windows release of Sketchback, with a native drawing window, board mapping, knowledge memory, code-linked plans, and a walkthrough.
+
+[1.0.0]: https://github.com/tugrulbo/sketchback/releases/tag/v1.0.0

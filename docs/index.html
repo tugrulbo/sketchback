@@ -4,19 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sketchback: draw with Claude</title>
-<meta name="description" content="A drawing board you share with Claude. You sketch, Claude reads the board and answers by drawing on it. Free, open source, for Windows.">
+<meta name="description" content="A native visual workspace for Windows. Sketch ideas, keep decisions in a shared brain, and work with Claude beside your code. Free and open source.">
 <meta property="og:title" content="Sketchback">
 <meta property="og:description" content="You sketch, Claude sketches back. A drawing board and a memory you share with Claude.">
-<meta property="og:image" content="https://tugrulbo.github.io/sketchback/site/pencil.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%239c36b5'/%3E%3Cpath d='M8 21C11 9 16 9 16 16s6 7 8-5' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@600;700&display=swap">
+<meta property="og:image" content="https://tugrulbo.github.io/sketchback/site/workspace-develop.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237255d9'/%3E%3Cpath d='M8 21C11 9 16 9 16 16s6 7 8-5' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light;--ink:#1e1e1e;--soft:#55505a;--orchid:#eebefa;--claude:#862e9c;--plum:#2f0b3a;--sun:#ffd43b;--ok:#2b8a3e;--line:#d9d3dc}
+:root{color-scheme:light;--ink:#202333;--soft:#565b6a;--orchid:#f0ebfc;--claude:#7255d9;--plum:#202333;--sun:#f6f8fa;--ok:#138c78;--line:#e2e3e9}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:16px}
 body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
-h1,h2,.logo{font-family:"Shantell Sans","Segoe Print","Comic Sans MS",cursive;line-height:1.08;margin:0;text-wrap:balance}
+h1,h2,.logo{font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.035em}
 h1{font-size:clamp(38px,5vw,60px);font-weight:700}
 h2{font-size:clamp(30px,3.6vw,44px);font-weight:700}
 h3{font-size:19px;line-height:1.3;margin:0 0 4px}
@@ -30,24 +28,32 @@ button{font:inherit;color:inherit;cursor:pointer}
 .band{padding:clamp(48px,7vw,104px) max(5vw,16px)}
 .in{max-width:1240px;margin:0 auto}
 .lead{font-size:clamp(18px,1.6vw,21px);margin-top:16px}
-.dots{background:#fff radial-gradient(#cfc8d3 1.3px,transparent 1.5px) 0 0/26px 26px}
-.board{border:2px solid var(--ink);border-radius:14px;overflow:hidden}
-.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:12px;border:2px solid var(--ink);background:#fff;font-weight:600;text-decoration:none}
-.btn.main{background:var(--ink);color:#fff}
+.dots{background:#fff radial-gradient(#dbdce7 1px,transparent 1.5px) 0 0/26px 26px}
+.board{border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 12px 34px #2023330b}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;text-decoration:none}
+.btn.main{background:var(--claude);border-color:var(--claude);color:#fff}
 .row{display:flex;flex-wrap:wrap;gap:12px}
 
-.hero{background:var(--orchid);padding:0 max(5vw,16px) clamp(40px,5vw,72px)}
+.hero{background:linear-gradient(150deg,#f0ebfc,#faf9ff 70%);padding:0 max(5vw,16px) clamp(40px,5vw,72px)}
 nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;padding:16px 0}
 nav a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-size:16px}
 nav a:hover{text-decoration:underline}
 .logo{font-size:26px;font-weight:700;margin-right:auto}
 .top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(24px,4vw,64px);align-items:center;padding-top:clamp(12px,2vw,32px)}
 .top .row{margin-top:26px}
-.small{font-size:15px;margin-top:16px;color:#4a3350}
+.small{font-size:15px;margin-top:16px;color:var(--soft)}
+.workspace-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:32px}
+.workspace-card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.workspace-card a{display:block;background:#f6f6fa;text-decoration:none}
+.workspace-card img{width:100%;aspect-ratio:17/9;object-fit:contain}
+.workspace-card .detail{padding:18px 20px 22px}
+.workspace-card p{font-size:15px;color:var(--soft)}
+.workspace-note{font-size:14px;color:var(--soft);margin-top:16px}
+.workspace-section{background:#f8f8fb}
 
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
-.steps button{min-height:48px;padding:6px 8px;border:2px solid transparent;border-radius:12px;background:#f9e8fd;font-weight:600;font-size:15px;line-height:1.2}
-.steps button[aria-pressed=true]{background:#fff;border-color:var(--ink)}
+.steps button{min-height:48px;padding:6px 8px;border:1px solid transparent;border-radius:10px;background:#eee9fc;font-weight:600;font-size:15px;line-height:1.2}
+.steps button[aria-pressed=true]{background:#fff;border-color:var(--claude);color:var(--claude)}
 .stage{position:relative;aspect-ratio:858/590}
 .stage img{position:absolute;inset:0;width:100%;transition:opacity .35s}
 .say{min-height:3.1em;margin-top:12px;max-width:none}
@@ -76,19 +82,19 @@ nav a:hover{text-decoration:underline}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
 .bar .btn{min-height:44px;padding:0 16px}
 
-.brain{background:var(--plum);color:#fbeeff}
+.brain{background:var(--plum);color:#f8f8fb}
 .brain .board{border-color:var(--orchid);padding:clamp(10px,2vw,24px)}
 .keys{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:12px;font-size:15px}
 .keys span::before{content:"";display:inline-block;width:26px;border-top:3px solid var(--c);vertical-align:middle;margin-right:8px}
 .keys .dash::before{border-top-style:dashed}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:clamp(32px,4vw,56px)}
 .facts p{font-size:16px}
-.brain .facts p{color:#e6cfee}
+.brain .facts p{color:#d4d6df}
 .plain .facts p{color:var(--soft)}
 
 .shot{margin-top:32px}
 .shot img{width:100%}
-.built{background:#f8f0fc}
+.built{background:#f8f8fb}
 .wide{overflow-x:auto;padding:clamp(12px,2vw,28px);margin-top:28px}
 .wide img{min-width:760px;width:100%}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,4vw,64px);margin-top:32px}
@@ -114,7 +120,7 @@ nav a:not(.logo):not(.keep){display:none}
 .stage{aspect-ratio:auto;padding-bottom:54px}.stage img:first-child{position:static}
 .card{position:static;width:auto;margin:0 10px 12px}
 .pick{top:auto!important;bottom:6px}.pick[data-for=sorry]{left:84%!important}
-.facts,.two,ol>li,dl div{grid-template-columns:minmax(0,1fr)}
+.facts,.two,.workspace-grid,ol>li,dl div{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
@@ -125,13 +131,13 @@ nav a:not(.logo):not(.keep){display:none}
  <div class="in">
   <nav aria-label="Page">
    <span class="logo">Sketchback</span>
-   <a href="#draws">What it draws</a><a href="#brain">The brain</a><a href="#code">Your code</a><a class="keep" href="#install">Install</a><a class="keep" href="https://github.com/tugrulbo/sketchback">GitHub</a>
+   <a href="#workspace">Workspace</a><a href="#draws">What it draws</a><a href="#brain">The brain</a><a href="#code">Your code</a><a class="keep" href="#install">Install</a><a class="keep" href="https://github.com/tugrulbo/sketchback">GitHub</a>
   </nav>
   <div class="top">
    <div>
     <h1>You sketch, Claude sketches back</h1>
     <p class="lead">Sketchback is a drawing board you share with Claude. Draw an idea, however rough. Claude reads the board, says what it understood, and answers by drawing on it.</p>
-    <div class="row"><a class="btn main" href="#install">Install it</a><a class="btn" href="https://github.com/tugrulbo/sketchback">See the code</a></div>
+    <div class="row"><a class="btn main" href="https://github.com/tugrulbo/sketchback/releases/latest">Download for Windows</a><a class="btn" href="#workspace">Explore the workspace</a></div>
     <p class="small">Free and open source (MIT). For Windows 10 and 11, with Claude Code or an Anthropic API key.</p>
    </div>
    <div>
@@ -156,6 +162,21 @@ nav a:not(.logo):not(.keep){display:none}
 </header>
 
 <main>
+<section class="band workspace-section" id="workspace">
+ <div class="in">
+  <h2>One workspace, three ways to work</h2>
+  <p class="lead">Choose Canvas for ideas, Brain for decisions, or Develop for code. Move between them without losing open project tabs or drafts. The interface adapts to smaller workspaces instead of squeezing every panel onto the screen.</p>
+  <div class="workspace-grid">
+   <article class="workspace-card"><a href="site/workspace-canvas.png"><img src="site/workspace-canvas.png" width="1700" height="900" loading="lazy" alt="Canvas mode with blank-board quick actions and a floating drawing toolbar"></a><div class="detail"><h3>Canvas</h3><p>Focus on the drawing. Start from an empty board, choose a tool, or ask Claude to work on an idea.</p></div></article>
+   <article class="workspace-card"><a href="site/workspace-brain.png"><img src="site/workspace-brain.png" width="1700" height="900" loading="lazy" alt="Brain mode with project cards and a board details inspector"></a><div class="detail"><h3>Brain</h3><p>Search across boards and mapped summaries. Inspect decisions and open questions before returning to their source.</p></div></article>
+   <article class="workspace-card"><a href="site/workspace-develop.png"><img src="site/workspace-develop.png" width="1700" height="900" loading="lazy" alt="Develop mode: file tree, drawing, code editor and activity timeline"></a><div class="detail"><h3>Develop</h3><p>Keep the plan, the code it refers to and project activity together. On smaller screens the timeline folds away automatically.</p></div></article>
+   <article class="workspace-card"><a href="site/workspace-chat.png"><img src="site/workspace-chat.png" width="1700" height="900" loading="lazy" alt="AI conversation with a code-edit permission request beside a board"></a><div class="detail"><h3>AI conversation</h3><p>Write in a multi-line composer, review suggestions and decide which file operations to allow.</p></div></article>
+   <article class="workspace-card"><a href="site/workspace-settings.png"><img src="site/workspace-settings.png" width="1700" height="900" loading="lazy" alt="Settings with vertical category navigation and AI connection options"></a><div class="detail"><h3>Settings</h3><p>Manage the connection, language, drawing suggestions, learning and updates from one place.</p></div></article>
+   <article class="workspace-card"><a href="site/workspace-onboarding.png"><img src="site/workspace-onboarding.png" width="1700" height="900" loading="lazy" alt="First-start guide with a progress indicator and an example board"></a><div class="detail"><h3>First start</h3><p>Connect Claude, try the example drawing, and open a board of your own. Progress follows what you actually did.</p></div></article>
+  </div>
+  <p class="workspace-note">Native application screenshots from the v1.1.0 development build, using example data. The <a href="https://github.com/tugrulbo/sketchback/releases/latest">latest published release</a> may be older.</p>
+ </div>
+</section>
 <section class="band" id="draws">
  <div class="in split">
   <div>
@@ -205,8 +226,8 @@ nav a:not(.logo):not(.keep){display:none}
 <section class="band plain" id="code">
  <div class="in">
   <h2>From the plan to the lines of code</h2>
-  <p class="lead">Link a board to a code folder and it opens as a project: files, board, editor and timeline side by side. Here Sketchback shows its own code.</p>
-  <div class="board shot"><a href="site/project.png"><img src="site/project.png" width="1700" height="900" loading="lazy" alt="The project area: file list on the left, a plan in the middle, the linked code beside it and the timeline on the right"></a></div>
+  <p class="lead">Link a board to a code folder and choose Develop: files, board, editor and timeline side by side. Switch back to Canvas to give your drawing the room it needs.</p>
+  <div class="board shot"><a href="site/workspace-develop-compact.png"><img src="site/workspace-develop-compact.png" width="1700" height="900" loading="lazy" alt="Compact Develop mode with the file tree, canvas and code editor visible while the timeline is folded"></a></div>
   <div class="facts">
    <div><h3>Plan first</h3><p>For larger work Claude draws the plan and waits. You approve, correct, or pick one of several designs.</p></div>
    <div><h3>Boxes know their code</h3><p>A box points to lines in a file and says so when that code moved or changed.</p></div>
@@ -231,9 +252,10 @@ nav a:not(.logo):not(.keep){display:none}
 <section class="band install" id="install">
  <div class="in">
   <h2>Install</h2>
-  <p class="lead">You need Windows 10 or 11, <a href="https://claude.com/claude-code">Claude Code</a> signed in, and <a href="https://go.dev/dl/">Go</a> 1.27.5 or newer to build it. If the <a href="https://github.com/tugrulbo/sketchback/releases">releases page</a> has a zip, unpack that and go straight to “Install”.</p>
+  <p class="lead">You need Windows 10 or 11 and <a href="https://claude.com/claude-code">Claude Code</a> signed in, or an Anthropic API key. Download <code>sketchback-windows.zip</code>, unpack it into a permanent folder and run the installer. Go is only needed when building from source.</p>
+  <div class="row" style="margin-top:20px"><a class="btn main" href="https://github.com/tugrulbo/sketchback/releases/latest">Latest Windows release</a><a class="btn" href="https://github.com/tugrulbo/sketchback/blob/main/CHANGELOG.md">Release notes</a></div>
   <ol>
-   <li><div><h3>Get the code</h3><p>Into a folder that will stay there: the program runs from it and keeps your boards in it.</p></div>
+   <li><div><h3>Get the code (source builds only)</h3><p>Install <a href="https://go.dev/dl/">Go</a> 1.27.5 or newer. Skip the first two steps if you downloaded the Windows release.</p></div>
     <div class="cmd"><pre>git clone https://github.com/tugrulbo/sketchback.git
 cd sketchback</pre></div></li>
    <li><div><h3>Build the two programs</h3><p>The server and its window.</p></div>
@@ -248,6 +270,7 @@ go build -C native -trimpath -ldflags "-s -w -H windowsgui" -o sketchback-window
    <div><dt>Two plugins come with it</dt><dd><a href="https://github.com/obra/superpowers">Superpowers</a> (MIT) teaches Claude to think, plan and test first. <a href="https://github.com/mksglu/context-mode">Context Mode</a> (Elastic License 2.0, needs Node.js 24.15 or newer) keeps long outputs out of its context. They are other people's work, fetched by Claude Code from their own sources. To leave them out: <code>.\sketchback.exe install --no-plugins</code></dd></div>
    <div><dt>What does it cost?</dt><dd>Sketchback is free. Claude is not part of it: you use your own Claude Code subscription or API key.</dd></div>
    <div><dt>Mac or Linux?</dt><dd>Not yet. The server builds there, but the window and the installer are for Windows.</dd></div>
+   <div><dt>How do updates work?</dt><dd>Stable released builds check GitHub for a new version. Choose <strong>Update</strong> when offered; your local data stays in place. Source builds are updated manually.</dd></div>
    <div><dt>Which languages?</dt><dd>The app speaks English and Turkish. Claude answers in the language you write in.</dd></div>
    <div><dt>How do I remove it?</dt><dd><code>.\sketchback.exe uninstall</code> takes away the shortcuts and the connection. Your boards stay in <code>data</code> until you delete them, and the plugins stay in Claude Code.</dd></div>
   </dl>
@@ -257,7 +280,7 @@ go build -C native -trimpath -ldflags "-s -w -H windowsgui" -o sketchback-window
 
 <footer><div class="in">
  <span class="logo">Sketchback</span>
- <a href="https://github.com/tugrulbo/sketchback">GitHub</a><a href="https://github.com/tugrulbo/sketchback/blob/main/docs/architecture.md">How it is built</a><a href="https://github.com/tugrulbo/sketchback/issues">Report a problem</a>
+ <a href="https://github.com/tugrulbo/sketchback">GitHub</a><a href="https://github.com/tugrulbo/sketchback/releases/latest">Releases</a><a href="https://github.com/tugrulbo/sketchback/blob/main/docs/architecture.md">How it is built</a><a href="https://github.com/tugrulbo/sketchback/issues">Report a problem</a>
  <p>MIT license. Not affiliated with Anthropic; Claude is a trademark of Anthropic. The web shop on this page is an example.</p>
 </div></footer>
 
