@@ -242,17 +242,16 @@ func (u *ui) timeline(gtx layout.Context) {
 	paint.Fill(gtx.Ops, hex(softBack))
 	event.Op(gtx.Ops, &u.tags[15])
 	pointer.CursorDefault.Add(gtx.Ops)
-	defer func() { bar(gtx, 0, 0, gtx.Dp(2), h, hex(greyInk)) }()
+	defer func() { bar(gtx, 0, 0, gtx.Dp(1), h, hex(workspaceBorder)) }()
 	n := gtx.Dp(26)
 	fold := func(x int, s, hint string) {
 		at(gtx, x, gtx.Dp(6), func() {
 			if u.symbol(gtx, "time:fold", s, hint, n) {
-				u.look.timeClosed = !u.look.timeClosed
-				u.again = true
+				u.toggleTimeline()
 			}
 		})
 	}
-	if u.look.timeClosed {
+	if u.timelineFolded() {
 		fold((w-n)/2, "⇤", tr("Open the timeline"))
 		return
 	}
@@ -266,7 +265,7 @@ func (u *ui) timeline(gtx layout.Context) {
 	}
 	in := gtx
 	in.Constraints = layout.Constraints{Max: image.Pt(w, n)}
-	at(gtx, gtx.Dp(12), gtx.Dp(11), func() { u.label(in, title, 11, font.SemiBold, greyInk) })
+	at(gtx, gtx.Dp(12), gtx.Dp(9), func() { u.label(in, title, 13, font.SemiBold, workspaceInk) })
 	fold(w-n-gtx.Dp(6), "⇥", tr("Fold"))
 
 	// which kinds
@@ -280,6 +279,9 @@ func (u *ui) timeline(gtx layout.Context) {
 		d := u.label(in, k.text, 10.5, font.Normal, k.ink)
 		body := m.Stop()
 		size := image.Pt(d.Size.X+gtx.Dp(14), gtx.Dp(19))
+		if x > gtx.Dp(12) && x+size.X+gtx.Dp(6) > w {
+			x, top = gtx.Dp(12), top+gtx.Dp(23)
+		}
 		at(gtx, x, top, func() {
 			hit, _ := u.button(gtx, "time:"+k.id, tr("Show / hide"), size, color0, color0, func(gtx layout.Context) layout.Dimensions {
 				r := image.Rectangle{Max: size}

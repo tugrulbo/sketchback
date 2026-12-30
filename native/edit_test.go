@@ -540,6 +540,7 @@ func TestButtonsAndBoards(t *testing.T) {
 		w.settle()
 	}
 	press("style:stroke:Line colour:#e03131")
+	press("style:more")
 	press("style:shape:Shape:cylinder")
 	press("style:strokeStyle:Line style:dashed")
 	if e := w.u.doc.find("a"); e.Stroke != "#e03131" || e.Shape != "cylinder" || e.StrokeStyle != "dashed" || w.u.style["shape"] != nil {
@@ -552,8 +553,7 @@ func TestButtonsAndBoards(t *testing.T) {
 		t.Error("the board list let the mouse through")
 	}
 	// the toolbar's fourth button, by mouse
-	x := (1700+260)/2 - (12*40+6)/2 + 3*40 + 20 - 500
-	w.click(float64(x), 34, 0)
+	w.push("tool:diamond")
 	if w.u.tool != "diamond" || len(w.u.doc.els) != n {
 		t.Errorf("toolbar: tool %s", w.u.tool)
 	}

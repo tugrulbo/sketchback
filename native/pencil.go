@@ -279,7 +279,7 @@ func (u *ui) suggestionName(s *suggestion) (mark, name string) {
 	return "+", what(p)
 }
 
-const pencilInk = "#9c36b5"
+const pencilInk = workspaceAccent
 
 func (u *ui) pencilBar(gtx layout.Context) {
 	if len(u.doc.pencil) == 0 {

@@ -55,6 +55,7 @@ func (t *tab) dirty() bool { return t.draft != nil && t.draft.version != t.saved
 
 func (u *ui) addTab(t *tab) *tab {
 	a := u.area
+	a.timelineFocus = false
 	i := slices.IndexFunc(a.tabs, func(x *tab) bool { return x.key == t.key })
 	if i >= 0 {
 		a.tabs[i].lines, t = t.lines, a.tabs[i]
@@ -343,7 +344,7 @@ func (u *ui) closeTab(t *tab) {
 
 func (u *ui) editorPane(gtx layout.Context) {
 	a := u.area
-	if a.active == nil || u.chatOpen {
+	if a.active == nil || u.chatOpen || a.timelineFocus {
 		return
 	}
 	w, y := int(u.paneWidth()), u.ceiling()
@@ -383,7 +384,7 @@ func (u *ui) editorPane(gtx layout.Context) {
 			size := image.Pt(d.Size.X+n+gtx.Dp(20), tall)
 			hit, dim := u.button(gtx, "tab:"+t.key, or(t.path, t.title), size, back, back, func(gtx layout.Context) layout.Dimensions {
 				if t == a.active {
-					bar(gtx, 0, 0, size.X, gtx.Dp(2), hex("#2f81f7"))
+					bar(gtx, 0, 0, size.X, gtx.Dp(2), hex(workspaceAccent))
 				}
 				bar(gtx, size.X-1, 0, size.X, tall, hex(softLine))
 				at(gtx, gtx.Dp(10), (tall-d.Size.Y)/2, func() { body.Add(gtx.Ops) })
@@ -532,9 +533,9 @@ func (u *ui) paneBar(gtx layout.Context, t *tab, w, h int) {
 		free.Constraints = layout.Constraints{Max: image.Pt(w, h)}
 		back, c := hex("#ffffff"), greyInk
 		if b.on {
-			back, c = hex("#ddf4ff"), "#0969da"
+			back, c = chosen, workspaceAccent
 		} else if b.strong {
-			back, c = hex("#1f883d"), "#ffffff"
+			back, c = green, "#ffffff"
 		}
 		m := op.Record(gtx.Ops)
 		d := u.label(free, b.text, 12, font.Normal, c)
@@ -583,7 +584,7 @@ func (u *ui) paneBar(gtx layout.Context, t *tab, w, h int) {
 
 // grip is the left edge of the editor: drag it to make the editor wider, press it twice for as wide as possible.
 func (u *ui) grip(gtx layout.Context) {
-	if u.area.active == nil || u.chatOpen {
+	if u.area.active == nil || u.chatOpen || u.area.timelineFocus {
 		return
 	}
 	x, y, tag := u.size.X-int(u.right()), u.ceiling(), &u.tags[16]

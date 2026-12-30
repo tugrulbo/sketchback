@@ -326,6 +326,12 @@ func (u *ui) saveSettings(change map[string]any) {
 }
 
 func (u *ui) openChat(open bool) {
+	if open && u.area != nil {
+		if u.area.timelineFocus {
+			u.again = true
+		}
+		u.area.timelineFocus = false
+	}
 	if open == u.chatOpen {
 		return
 	}
@@ -340,10 +346,14 @@ func (u *ui) openChat(open bool) {
 
 func (u *ui) claudeReady() bool { return u.settings != nil && u.settings.Ready }
 
+func (u *ui) aiConnected() bool {
+	return u.claudeReady() && (u.settings.Provider != "cli" || u.settings.CLI.LoggedIn)
+}
+
 // ---------- the panel ----------
 
 func (u *ui) chatPanel(gtx layout.Context) {
-	if !u.chatOpen {
+	if !u.chatOpen || u.area != nil && u.area.timelineFocus {
 		return
 	}
 	w := int(u.paneWidth())
@@ -366,8 +376,18 @@ func (u *ui) chatPanel(gtx layout.Context) {
 	n, pad := gtx.Dp(30), gtx.Dp(12)
 	in := gtx
 	in.Constraints = layout.Constraints{Max: image.Pt(w-3*n-2*pad, n)}
-	at(gtx, pad, gtx.Dp(7), func() { u.label(in, "Claude", 14, font.SemiBold, pencilInk) })
-	at(gtx, pad, gtx.Dp(26), func() { u.label(in, u.doc.title, 12, font.Normal, muted) })
+	at(gtx, pad, gtx.Dp(7), func() { u.label(in, "Sketchback AI", 15, font.SemiBold, workspaceInk) })
+	status, statusInk := tr("AI ready"), workspaceConfirmed
+	if len(c.perms) != 0 {
+		status, statusInk = tr("waiting for permission"), "#9a6700"
+	} else if c.running {
+		status, statusInk = tr("Working"), workspaceAccent
+	} else if u.settings == nil {
+		status, statusInk = tr("Checking AI"), muted
+	} else if !u.aiConnected() {
+		status, statusInk = tr("AI disconnected"), muted
+	}
+	at(gtx, pad, gtx.Dp(27), func() { u.label(in, status, 12, font.Normal, statusInk) })
 	at(gtx, w-3*n-gtx.Dp(6), gtx.Dp(9), func() {
 		if u.symbol(gtx, "chat:new", "+", tr("New chat on this board"), n) && !c.running {
 			c.asking = !c.asking
@@ -421,7 +441,7 @@ func (u *ui) chatPanel(gtx layout.Context) {
 		button := gtx.Dp(34)
 		wide := foot.w
 		foot.w -= button + gtx.Dp(6)
-		if foot.field("chat", hint, 1) {
+		if foot.field("chat", hint, 2) {
 			u.sendChat()
 		}
 		foot.w = wide
@@ -503,8 +523,16 @@ func (u *ui) messageList(gtx layout.Context) {
 			case busy:
 				k.text(tr("✎ Claude is working…"), 12, font.Normal, pencilInk)
 			default:
-				k.gap(24)
-				k.text(tr("This board has no chat yet. Draw or select something, then ask Claude: it answers by drawing on the board."), 13, font.Normal, muted)
+				k.gap(20)
+				k.text(tr("What shall we work on?"), 19, font.SemiBold, workspaceInk)
+				k.text(tr("Draw or select something, then ask AI to work on it."), 13, font.Normal, muted)
+				k.gap(10)
+				for i, prompt := range []string{"Explain my drawing", "Help me plan this idea", "Suggest improvements"} {
+					if k.pills(pill{id: fmt.Sprintf("chat:starter:%d", i), text: tr(prompt), ink: workspaceAccent}) == 0 {
+						u.editor("chat").SetText(tr(prompt))
+						u.focusChat, u.again = true, true
+					}
+				}
 			}
 		})(gtx, i)
 	})
@@ -580,18 +608,18 @@ func (u *ui) message(k *column, i int) {
 }
 
 func (u *ui) balloon(k *column, role, s string) {
-	back, border, ink := "#ffffff", "#eebefa", "#1e1e1e"
+	back, border, ink := "#ffffff", workspaceBorder, workspaceInk
 	switch role {
 	case "user":
-		back, border = "#fff3bf", "#ffe066"
+		back, border = "#f0ebff", "#e0d7fb"
 	case "error":
 		back, border, ink = "#fff5f5", "#ffc9c9", "#c92a2a"
 	}
 	k.item(func(gtx layout.Context) layout.Dimensions {
-		px, py := gtx.Dp(10), gtx.Dp(7)
+		px, py := gtx.Dp(12), gtx.Dp(10)
 		m := op.Record(gtx.Ops)
 		in := gtx
-		in.Constraints = layout.Constraints{Max: image.Pt(k.w*92/100-2*px, 1<<20)}
+		in.Constraints = layout.Constraints{Max: image.Pt(max(gtx.Dp(20), k.w*92/100-2*px), 1<<20)}
 		d := u.rich(in, s, 13.5, ink)
 		body := m.Stop()
 		size, x := d.Size.Add(image.Pt(2*px, 2*py)), 0
@@ -599,18 +627,19 @@ func (u *ui) balloon(k *column, role, s string) {
 			x = k.w - size.X
 		}
 		at(gtx, x, 0, func() {
-			fill(gtx, image.Rectangle{Max: size}, 10, hex(back))
-			outlined(gtx, image.Rectangle{Max: size}, 10, 1, hex(border))
+			fill(gtx, image.Rectangle{Max: size}, 12, hex(back))
+			outlined(gtx, image.Rectangle{Max: size}, 12, 1, hex(border))
 			at(gtx, px, py, func() { body.Add(gtx.Ops) })
 		})
 		return layout.Dimensions{Size: image.Pt(k.w, size.Y)}
 	})
-	k.gap(2)
+	k.gap(5)
 }
 
 // permissionCard: Claude Code wants to write a file or run a command.
 func (u *ui) permissionCard(k *column, board string, p permission) {
-	k.box(hex("#fff9db"), "#ffd43b", 9, func(k *column) {
+	k.box(hex("#fffaf0"), "#efce8b", 10, func(k *column) {
+		k.text(tr("Permission required"), 12, font.SemiBold, "#9a6700")
 		if p.Helper != "" {
 			k.text(p.Helper, 12, font.Normal, muted)
 		}

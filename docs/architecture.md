@@ -63,13 +63,21 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
 - **Drawing:** `draw.go` element → list of strokes, `rough.go` and `freehand.go` hand-drawn look and pen, `chart.go`, `svg.go`,
   `stl.go`, `text.go`; `raster.go` and `tiles.go` turn it into pixels in the background, tile by tile.
 - **Editing:** `edit.go` tools, mouse, keys; `typing.go` text; `geometry.go` hits and arrows; `recognize.go` pen → shape;
-  `pictures.go` paste, drop, choose; `chrome.go` toolbar and style panel; `cards.go` building blocks of cards.
+  `pictures.go` paste, drop, choose; `chrome.go` toolbar and style panel (short: `section.often`, the rest under More); `cards.go` building blocks of cards.
 - **Claude:** `chat.go`, `gate.go`, `mapcard.go`, `pencil.go`, `ask.go`, `tour.go`, `talk.go`, `voice.go`, `arrive.go`, `helpers.go`, `order.go`.
 - **Project area:** `area.go` file tree, `pane.go` tabs, `sheet.go` and `script.go` editor, `timeline.go`, `codeview.go` code map,
   `codelinks.go`.
 - **The rest:** `sidebar.go` list of boards, `brain.go`, `sidecards.go` recall, review and rules, `developer.go` Settings,
   `export.go` PNG, SVG, page to share, `locale.go`, `lone.go` one window per server, `windows.go` calls to Windows,
   `update.go` the card of a new version.
+
+The shared workspace header (`native/workspace.go`) switches Canvas, Brain and Develop modes, provides board search
+(including mapped summaries and decisions in Brain), and shows AI readiness. Canvas hides developer panes without
+discarding tabs or drafts. The drawing toolbar moves to the bottom when there is room; the brain has a contextual
+board detail inspector, settings use vertical navigation on wider windows, and first start is a three-step guide.
+On smaller workspaces the timeline folds automatically; opening it temporarily hides the editor or chat without
+discarding tabs, drafts or messages. Empty boards offer drawing, shape and AI actions; chat starters only fill the
+composer, never send automatically. Settings link to AI connection controls, and onboarding progress reflects actual steps.
 
 The state of the window is under one lock (`ui.mu`), held for a whole frame. The calls in `windows.go` wait for the thread of
 the window: do not make them while holding the lock.

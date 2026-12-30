@@ -80,10 +80,12 @@ type ui struct {
 	list, panelList widget.List
 	clicks          map[string]*widget.Clickable
 	tags            [32]bool // where islands lie: they keep clicks from the board
-	toolsEnd        int      // right end of the toolbar
-	cardsLeft       int      // left end of the cards at the right: suggestions, map
-	topEnd          int      // lower end of the buttons at the top right
-	bars            int      // lower end of the toolbar
+	headerTag       bool
+	canvasOnly      bool // hide developer panels without losing their open tabs
+	toolsEnd        int  // right end of the toolbar
+	cardsLeft       int  // left end of the cards at the right: suggestions, map
+	topEnd          int  // lower end of the buttons at the top right
+	bars            int  // lower end of the toolbar
 	hint            string
 	hintAt          image.Point // below the toolbar
 	mouseAt         image.Point
@@ -138,28 +140,30 @@ type ui struct {
 	gripX      float64
 
 	// the brain and the cards about it
-	know       knowledge
-	brainOn    bool // the board of the brain is shown instead of the open one
-	brainFit   bool
-	brainScene *scene
-	brainEls   []*element
-	boardView  view
-	marks      []string // elements that were asked for, on the board marksOn
-	marksOn    string
-	marksNew   bool
-	card       string // the card that is open: ask | code | recall | review | rules
-	cardError  string
-	cardBusy   bool
-	sure       string // the line that asks before it goes
-	editing    string
-	quiz       *quiz
-	inviteOn   string
-	ask        *asking
-	linkOpen   *linkedCode
-	reviewed   string
-	markRule   bool
-	markColor  string
-	focusField string // the text field that gets the keys next
+	know             knowledge
+	brainOn          bool // the board of the brain is shown instead of the open one
+	brainFit         bool
+	brainScene       *scene
+	brainEls         []*element
+	brainDetails     string // board whose decisions are displayed in the brain inspector
+	brainPanelClosed bool
+	boardView        view
+	marks            []string // elements that were asked for, on the board marksOn
+	marksOn          string
+	marksNew         bool
+	card             string // the card that is open: ask | code | recall | review | rules
+	cardError        string
+	cardBusy         bool
+	sure             string // the line that asks before it goes
+	editing          string
+	quiz             *quiz
+	inviteOn         string
+	ask              *asking
+	linkOpen         *linkedCode
+	reviewed         string
+	markRule         bool
+	markColor        string
+	focusField       string // the text field that gets the keys next
 
 	// the list of boards
 	renaming  string
@@ -426,6 +430,7 @@ func (u *ui) frame(gtx layout.Context) {
 	case u.brainOn:
 		u.zoombar(gtx)
 		u.brainBar(gtx)
+		u.brainInspector(gtx)
 		u.updateCard(gtx)
 	case hidden:
 	case u.play != nil:
@@ -436,6 +441,7 @@ func (u *ui) frame(gtx layout.Context) {
 		u.zoombar(gtx)
 		u.panel(gtx)
 		u.startCard(gtx)
+		u.emptyBoard(gtx)
 		u.topButtons(gtx)
 		u.pencilBar(gtx)
 		u.suggestions(gtx)
@@ -460,6 +466,7 @@ func (u *ui) frame(gtx layout.Context) {
 	}
 	u.developerPage(gtx)
 	u.sideCard(gtx)
+	u.workspaceHeader(gtx)
 	if !maps.Equal(u.lit, u.litNext) {
 		u.lit, u.again = u.litNext, true
 	}

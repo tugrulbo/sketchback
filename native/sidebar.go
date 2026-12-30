@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math"
 	"net/url"
 	"slices"
 	"strings"
@@ -30,7 +31,7 @@ func (u *ui) side() float64 {
 	if u.look.SideClosed {
 		return 0
 	}
-	return sideWidth * u.scale
+	return math.Min(sideWidth*u.scale, math.Max(140*u.scale, float64(u.size.X)*0.29))
 }
 
 type sideRow struct {
@@ -67,6 +68,9 @@ func (u *ui) sideRows() []sideRow {
 		}
 	}
 	rows := []sideRow{{kind: "new", text: tr("New board")}, {kind: "nav", id: "brain", text: tr("Brain"), count: pending}}
+	if u.boardQuery() != "" {
+		rows = append(rows, sideRow{kind: "nav", id: "clear-search", text: tr("Clear search")})
+	}
 	if b := u.know.Badges["recall"]; b.Show {
 		rows = append(rows, sideRow{kind: "nav", id: "recall", text: tr("Recall"), count: b.Count})
 	}
@@ -78,13 +82,21 @@ func (u *ui) sideRows() []sideRow {
 		rows = append(rows, sideRow{kind: "nav", id: "update", text: fmt.Sprintf(tr("New version %s"), bareVersion(u.update.Latest))})
 	}
 	for _, p := range u.projects {
+		query := u.boardQuery()
+		projectMatch := query == "" || strings.Contains(strings.ToLower(p.Title), query)
+		if !projectMatch && !slices.ContainsFunc(p.Boards, func(b boardInfo) bool { return u.matchesBoard(b, query) }) {
+			continue
+		}
 		rows = append(rows, sideRow{kind: "project", id: p.ID, text: p.Title, project: p.ID})
-		if u.collapsed(p) {
+		if query == "" && u.collapsed(p) {
 			continue
 		}
 		var old []sideRow
 		here := false
 		for _, b := range p.Boards {
+			if !projectMatch && !u.matchesBoard(b, query) {
+				continue
+			}
 			r := sideRow{kind: "board", id: b.ID, text: b.Title, project: p.ID, info: u.brain[b.ID]}
 			if r.info != nil && r.info.Archived {
 				old = append(old, r)
@@ -95,7 +107,7 @@ func (u *ui) sideRows() []sideRow {
 		}
 		if len(old) > 0 {
 			rows = append(rows, sideRow{kind: "archive", id: p.ID, project: p.ID, count: len(old)})
-			if u.archives[p.ID] || here {
+			if u.archives[p.ID] || here || query != "" {
 				rows = append(rows, old...)
 			}
 		}
@@ -121,6 +133,7 @@ func (u *ui) sidebar(gtx layout.Context) {
 	defer op.Offset(image.Pt(0, u.ceiling())).Push(gtx.Ops).Pop()
 	defer clip.Rect(image.Rectangle{Max: gtx.Constraints.Max}).Push(gtx.Ops).Pop()
 	paint.Fill(gtx.Ops, hex("#f8f8fa"))
+	bar(gtx, gtx.Constraints.Max.X-1, 0, gtx.Constraints.Max.X, gtx.Constraints.Max.Y, hex(workspaceBorder))
 	event.Op(gtx.Ops, &u.list) // the board below must not get these clicks
 	pointer.CursorDefault.Add(gtx.Ops)
 	if u.area != nil {
@@ -254,10 +267,11 @@ func (u *ui) sideRow(gtx layout.Context, r sideRow) layout.Dimensions {
 	switch r.kind {
 	case "new":
 		top, id, weight = gtx.Dp(10), "side:new", font.SemiBold
+		back, ink = purple, "#ffffff"
 		sign = "+"
 	case "nav":
 		id = "side:" + r.id
-		sign = map[string]string{"brain": "✺", "recall": "?", "review": "☑", "rules": "§", "dev": "⚙", "update": "↑"}[r.id]
+		sign = map[string]string{"brain": "✺", "recall": "?", "review": "☑", "rules": "§", "dev": "⚙", "update": "↑", "clear-search": "×"}[r.id]
 		if r.id == "update" {
 			ink, weight = "#862e9c", font.SemiBold
 		}
@@ -392,6 +406,11 @@ func (u *ui) sideClick(r sideRow) {
 	case "new":
 		u.newBoard("")
 	case "nav":
+		if r.id == "clear-search" {
+			u.editor("workspace:search").SetText("")
+			u.list.Position.First, u.list.Position.Offset = 0, 0
+			return
+		}
 		if r.id == "dev" {
 			u.openDeveloper()
 			return

@@ -328,7 +328,7 @@ func (u *ui) topButtons(gtx layout.Context) {
 		return d
 	})
 	u.topEnd, u.stripTop = r.Max.Y, 0
-	if r.Min.Y > u.bars { // beside the tools there was no room for the buttons: the strip goes below them
+	if r.Min.Y > u.bars || u.toolsEnd == 0 { // the strip stays below the actions when drawing tools are at the bottom
 		u.stripTop = r.Max.Y + gtx.Dp(8)
 	}
 	if u.strip.Max.X > u.size.X-int(u.right())-gtx.Dp(372) { // it reaches the cards on the right

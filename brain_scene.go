@@ -10,8 +10,10 @@ import (
 )
 
 const (
-	brainPurple = "#9c36b5"
-	brainGray   = "#868e96"
+	brainPurple = "#7255d9"
+	brainGray   = "#737887"
+	brainInk    = "#202333"
+	brainTeal   = "#138c78"
 )
 
 type sceneBuilder struct {
@@ -36,7 +38,7 @@ func (s *sceneBuilder) text(x, y, size float64, color, text string) float64 {
 }
 
 func (s *sceneBuilder) box(id, kind string, x, y, w, h, size float64, label, color, fill string) Element {
-	e := Element{"type": kind, "x": x, "y": y, "w": w, "h": h, "label": label, "fontSize": size, "stroke": color, "labelColor": color, "fill": fill, "fillStyle": "solid"}
+	e := Element{"type": kind, "x": x, "y": y, "w": w, "h": h, "label": label, "fontSize": size, "stroke": color, "labelColor": color, "fill": fill, "fillStyle": "solid", "roughness": 0.0, "strokeWidth": 1.5}
 	if id != "" {
 		e["id"] = id
 	}
@@ -59,7 +61,7 @@ func (b *Brain) Scene() []Element {
 			}
 		}
 	}
-	s.text(0, 0, 40, brainPurple, tr("Brain"))
+	s.text(0, 0, 40, brainInk, tr("Brain"))
 	s.text(0, 58, 16, brainGray, fmt.Sprintf(tr("%d projects · %d boards · %d mapped · %d notes  —  click a board to open it"), len(v.Projects), total, mapped, len(v.Notes)))
 
 	graphs := map[string][]Element{}
@@ -74,7 +76,7 @@ func (b *Brain) Scene() []Element {
 	x, maxY := 0.0, top
 	for _, p := range v.Projects {
 		y := top
-		s.box("", "rect", x, y, colW, 56, 20, p.Title, "#1971c2", "#a5d8ff")
+		s.box("", "rect", x, y, colW, 56, 20, p.Title, brainPurple, "#eee9fc")
 		y += 66
 		if p.Summary != "" {
 			y += s.text(x, y, 14, "#1971c2", wrapWords(p.Summary, 40)) + 14
@@ -98,12 +100,14 @@ func (b *Brain) Scene() []Element {
 				continue
 			}
 			first := len(s.els)
-			color, fill, info, infoColor := brainPurple, "#eebefa", "", "#495057"
+			color, fill, info, infoColor := brainPurple, "#f6f4ff", "", brainInk
 			switch {
 			case bb.Map == nil:
 				color, fill, info, infoColor = brainGray, "#f1f3f5", tr("not mapped"), brainGray
 			case bb.Stale:
-				color, fill, info = "#e8590c", "#ffd8a8", tr("(old) ")+bb.Map.Summary
+				color, fill, info = "#b56a1a", "#fff4e6", tr("(old) ")+bb.Map.Summary
+			case bb.Map.Confirmed:
+				color, fill, info = brainTeal, "#e9f8f4", bb.Map.Summary
 			default:
 				info = bb.Map.Summary
 			}

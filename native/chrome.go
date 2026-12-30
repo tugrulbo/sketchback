@@ -70,7 +70,7 @@ func (u *ui) button(gtx layout.Context, id, hint string, size image.Point, back,
 var (
 	quiet  = hex("#f6f6f9")
 	hover  = hex("#ececf1")
-	chosen = hex("#e5e5ff")
+	chosen = hex("#eee9fc")
 )
 
 func outlined(gtx layout.Context, r image.Rectangle, radius, width unit.Dp, c color.NRGBA) {
@@ -155,14 +155,22 @@ func (u *ui) toolbar(gtx layout.Context) {
 	n := gtx.Dp(38)
 	step := n + gtx.Dp(2)
 	fits := max(3, min(len(tools), (u.size.X-int(u.side()+u.right())-gtx.Dp(24))/step)) // in one row
+	bottom := fits == len(tools) && u.room() >= gtx.Dp(800)
 	r := u.island(gtx, &u.tags[0], func(s image.Point) image.Point {
-		return image.Pt(u.middle()-s.X/2, u.ceiling()+gtx.Dp(12))
+		y := u.ceiling() + gtx.Dp(12)
+		x := u.middle() - s.X/2
+		if bottom {
+			y = u.size.Y - s.Y - gtx.Dp(12)
+			// Keep the drawing tools clear of the zoom/export controls.
+			x = min(u.size.X-int(u.right())-s.X-gtx.Dp(12), max(x, int(u.side())+gtx.Dp(294)))
+		}
+		return image.Pt(x, y)
 	}, func(gtx layout.Context) layout.Dimensions {
 		for i, t := range tools {
 			o := op.Offset(image.Pt(i%fits*step, i/fits*step)).Push(gtx.Ops)
 			back, c := color.NRGBA{}, "#1e1e1e"
 			if u.tool == t.id {
-				back, c = chosen, "#5b5bd6"
+				back, c = chosen, workspaceAccent
 			}
 			hint := tr(t.label) + " — " + t.key
 			if t.num != "" {
@@ -184,7 +192,12 @@ func (u *ui) toolbar(gtx layout.Context) {
 		return layout.Dimensions{Size: image.Pt(fits*step-gtx.Dp(2), (len(tools)+fits-1)/fits*step-gtx.Dp(2))}
 	})
 	u.hintAt, u.toolsEnd = image.Pt((r.Min.X+r.Max.X)/2, r.Max.Y+gtx.Dp(8)), r.Max.X
-	u.bars = r.Max.Y
+	if bottom {
+		u.toolsEnd = 0
+		u.hintAt.Y = r.Min.Y - gtx.Dp(8)
+	} else {
+		u.bars = r.Max.Y
+	}
 }
 
 func (u *ui) zoombar(gtx layout.Context) {
@@ -276,6 +289,11 @@ var sections = []section{
 	{"fontSize", "Text size", opts(16.0, "S", "", 24.0, "M", "", 32.0, "L", "", 48.0, "XL", ""), forBoxes + "text|dim|"},
 }
 
+// often: what the short panel shows; the rest is under More. For a pen the thickness is the main thing.
+func (s section) often(types map[string]bool) bool {
+	return s.prop == "stroke" || s.prop == "fill" || s.prop == "fontSize" || s.prop == "strokeWidth" && types["pen"]
+}
+
 // current is the value the panel marks: of the first selected element, else of the next drawing.
 func (u *ui) current(sel []*element, prop string) any {
 	if len(sel) == 0 {
@@ -355,34 +373,76 @@ func (u *ui) panel(gtx layout.Context) {
 	if len(sel) == 0 {
 		types[u.tool] = true
 	}
-	var show []section
+	var show, rest []section
 	for _, s := range sections {
 		for t := range types {
 			if strings.Contains(s.types, "|"+t+"|") {
-				show = append(show, s)
+				if s.often(types) {
+					show = append(show, s)
+				} else {
+					rest = append(rest, s)
+				}
 				break
 			}
 		}
 	}
-	rows := len(show)
-	if len(sel) > 0 {
-		rows++
+	var rows []layout.Widget
+	add := func(list []section) {
+		for _, s := range list {
+			rows = append(rows, func(gtx layout.Context) layout.Dimensions { return u.section(gtx, s, sel) })
+		}
 	}
-	if rows == 0 {
+	add(show)
+	var names []string
+	for _, s := range rest {
+		names = append(names, tr(s.label))
+	}
+	if len(sel) > 0 {
+		names = append(names, tr("Order"))
+		rows = append(rows, func(gtx layout.Context) layout.Dimensions { return u.actions(gtx, pens) })
+	}
+	if len(names) > 0 {
+		rows = append(rows, func(gtx layout.Context) layout.Dimensions { return u.moreStyle(gtx, strings.Join(names, ", ")) })
+		if u.look.MoreStyle {
+			add(rest)
+			if len(sel) > 0 {
+				rows = append(rows, u.order)
+			}
+		}
+	}
+	if len(rows) == 0 {
 		return
 	}
 	u.island(gtx, &u.tags[2], func(image.Point) image.Point { return image.Pt(int(u.side())+gtx.Dp(12), u.bars+gtx.Dp(12)) }, func(gtx layout.Context) layout.Dimensions {
 		width := gtx.Dp(196)
 		gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, max(gtx.Dp(120), u.size.Y-u.bars-gtx.Dp(92)))}
-		return u.panelList.Layout(gtx, rows, func(gtx layout.Context, i int) layout.Dimensions {
-			return layout.Inset{Left: 6, Right: 6, Top: 4, Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				if i == len(show) {
-					return u.actions(gtx, pens)
-				}
-				return u.section(gtx, show[i], sel)
-			})
+		return u.panelList.Layout(gtx, len(rows), func(gtx layout.Context, i int) layout.Dimensions {
+			return layout.Inset{Left: 6, Right: 6, Top: 4, Bottom: 6}.Layout(gtx, rows[i])
 		})
 	})
+}
+
+// moreStyle opens and closes the rest of the panel; names: what is in it.
+func (u *ui) moreStyle(gtx layout.Context, names string) layout.Dimensions {
+	s := "▾ " + tr("Less")
+	if !u.look.MoreStyle {
+		s = "▸ " + fmt.Sprintf(tr("More: %s"), names)
+	}
+	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(24))
+	hit, d := u.button(gtx, "style:more", "", size, color0, quiet, func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min = image.Point{}
+		l := op.Record(gtx.Ops)
+		d := u.label(gtx, s, 12, font.Normal, "#5b5bd6")
+		body := l.Stop()
+		at(gtx, 0, (size.Y-d.Size.Y)/2, func() { body.Add(gtx.Ops) })
+		return layout.Dimensions{Size: size}
+	})
+	if hit {
+		u.look.MoreStyle = !u.look.MoreStyle
+		u.keepLook()
+		u.again = true
+	}
+	return d
 }
 
 func (u *ui) section(gtx layout.Context, s section, sel []*element) layout.Dimensions {
@@ -456,16 +516,29 @@ func (u *ui) section(gtx layout.Context, s section, sel []*element) layout.Dimen
 }
 
 func (u *ui) actions(gtx layout.Context, pens bool) layout.Dimensions {
-	list := [][3]string{{"ask", tr("? Ask"), tr("What is this, and why: evidence and Claude")}, {"front", tr("To front"), ""}, {"back", tr("To back"), ""}, {"duplicate", tr("Duplicate"), "Ctrl+D"}, {"delete", tr("Delete"), "Delete"}}
+	list := [][3]string{{"ask", tr("? Ask"), tr("What is this, and why: evidence and Claude")}, {"duplicate", tr("Duplicate"), "Ctrl+D"}, {"delete", tr("Delete"), "Delete"}}
 	if pens {
 		list = append(list, [3]string{"shape", tr("Make a shape"), tr("Turns pen lines into a rectangle, an ellipse or an arrow")})
 	}
 	if sel := u.selected(); len(sel) == 1 && sel[0].Code != nil && sel[0].Code.File != "" && u.area == nil {
 		list = append(list, [3]string{"code", tr("‹› Show code"), tr("The lines this box is linked to")})
 	}
-	size := image.Pt((gtx.Constraints.Max.X-gtx.Dp(4))/2, gtx.Dp(28))
+	return u.acts(gtx, list, 3)
+}
+
+// order: which of the drawings that overlap is seen.
+func (u *ui) order(gtx layout.Context) layout.Dimensions {
+	return u.acts(gtx, [][3]string{{"front", tr("To front"), ""}, {"back", tr("To back"), ""}}, 2)
+}
+
+// acts are buttons, so many in the first row; those after it take a whole row.
+func (u *ui) acts(gtx layout.Context, list [][3]string, first int) layout.Dimensions {
 	return wrap(gtx, gtx.Dp(4), len(list), func(gtx layout.Context, i int) layout.Dimensions {
 		b := list[i]
+		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(28))
+		if i < first {
+			size.X = (size.X - (first-1)*gtx.Dp(4)) / first
+		}
 		hit, d := u.button(gtx, "act:"+b[0], b[2], size, quiet, quiet, func(gtx layout.Context) layout.Dimensions {
 			return centered(gtx, func(gtx layout.Context) layout.Dimensions { return u.label(gtx, b[1], 12, font.Normal, "#1e1e1e") })
 		})

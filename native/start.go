@@ -53,21 +53,41 @@ func (u *ui) startCard(gtx layout.Context) {
 		w := max(gtx.Dp(160), min(gtx.Dp(276), u.room()))
 		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.bars-gtx.Dp(90)))}
 		return u.scrolled(gtx, "start", func(c *column) {
-			if c.head(tr("Start here"), "#862e9c", "start:close") {
+			if c.head(tr("Start here"), workspaceAccent, "start:close") {
 				u.startClosed, u.again = true, true
 			}
+			c.text(tr("Let's draw together."), 20, font.Bold, workspaceInk)
+			decided, mapped := u.startSteps()
+			connected := u.aiConnected()
+			c.item(func(gtx layout.Context) layout.Dimensions {
+				gap, h := gtx.Dp(5), gtx.Dp(5)
+				w := (c.w - 2*gap) / 3
+				for i, done := range []bool{connected, decided && mapped, false} {
+					back := hex(workspaceBorder)
+					if done {
+						back = green
+					}
+					x := i * (w + gap)
+					fill(gtx, image.Rect(x, 0, x+w, h), 2, back)
+				}
+				return layout.Dimensions{Size: image.Pt(c.w, h)}
+			})
+			c.gap(6)
+			c.text(tr("1 · Connect AI"), 13.5, font.SemiBold, workspaceInk)
 			u.startClaude(c)
-			c.gap(4)
+			c.gap(10)
+			c.text(tr("2 · Try your first drawing"), 13.5, font.SemiBold, workspaceInk)
 			step := func(done bool, s string) {
 				if done {
-					c.text("✓ "+s, 13.5, font.Normal, "#2b8a3e")
+					c.text("✓ "+s, 13.5, font.Normal, workspaceConfirmed)
 				} else {
 					c.text("○ "+s, 13.5, font.Normal, "#1e1e1e")
 				}
 			}
-			decided, mapped := u.startSteps()
 			step(decided, tr("The pale drawing is Claude's suggestion: accept it or throw it away"))
 			step(mapped, tr("Press Map: Claude writes what it understood"))
+			c.gap(10)
+			c.text(tr("3 · Create your workspace"), 13.5, font.SemiBold, workspaceInk)
 			step(false, tr("Draw your own idea"))
 			c.gap(4)
 			switch c.pills(pill{id: "start:own", text: tr("Open my own board"), back: purple, hint: tr("The example goes into the archive")},

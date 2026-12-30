@@ -51,7 +51,7 @@ func TestMouseAndKeys(t *testing.T) {
 	}
 	w.key("1", key.ModShift)
 	z := (1700.0 - 260) / 5000
-	near("Shift + 1", view{260 + 24*z, 450 - 476*z, z})
+	near("Shift + 1", view{260 + 24*z, 450 + float64(w.u.ceiling())/2 - 476*z, z})
 }
 
 // Every tile on screen becomes ready, and a zoom replaces them with sharp ones after a short rest.

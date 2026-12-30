@@ -302,3 +302,33 @@ func TestLookTrial(t *testing.T) {
 		}
 	}
 }
+
+// TestLookPanel takes pictures of the style panel, short and open.
+func TestLookPanel(t *testing.T) {
+	dir := os.Getenv("NATIVE_SHOTS")
+	if dir == "" {
+		t.Skip("NATIVE_SHOTS is not set")
+	}
+	linked := box("a", 300, 300, 200, 100)
+	linked["code"] = map[string]any{"file": "main.go", "lines": []any{1.0, 4.0}}
+	w := window(t, linked, map[string]any{"id": "p", "type": "pen", "points": []any{[]any{300.0, 500.0}, []any{400.0, 560.0}, []any{480.0, 500.0}}, "seed": 1.0})
+	w.u.look.SideClosed = false
+	shoot := w.camera(dir)
+	for _, s := range []struct {
+		name string
+		ids  []string
+	}{{"box", []string{"a"}}, {"both", []string{"a", "p"}}, {"pen", []string{"p"}}} {
+		w.u.sel = map[string]bool{}
+		for _, id := range s.ids {
+			w.u.sel[id] = true
+		}
+		shoot("panel-" + s.name)
+	}
+	w.u.sel = map[string]bool{"a": true}
+	w.push("style:more")
+	shoot("panel-open")
+	w.push("style:more")
+	w.u.sel = map[string]bool{}
+	w.key("A", 0)
+	shoot("panel-arrow")
+}

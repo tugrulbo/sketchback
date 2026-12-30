@@ -71,8 +71,9 @@ type workspace struct {
 	pastAt  string
 	note    string // about the past picture
 
-	code *codeView
-	last string // the element whose code was opened
+	code          *codeView
+	last          string // the element whose code was opened
+	timelineFocus bool   // compact layout: show activity instead of the editor/chat
 }
 
 // look is how the user likes to read. It is kept between sessions.
@@ -83,6 +84,7 @@ type look struct {
 	Blame bool
 
 	SideClosed bool
+	MoreStyle  bool              // the whole style panel is open
 	Folded     map[string]bool   // projects whose boards are not listed
 	ReadAloud  bool              // Anlat
 	Invited    map[string]string // project → the day it was last asked to remember
@@ -127,19 +129,45 @@ func (u *ui) keepLook() {
 // ceiling is where the board starts, below the bar of the project.
 func (u *ui) ceiling() int {
 	if u.area == nil {
-		return 0
+		return int(workspaceHeaderHeight * u.scale)
 	}
-	return int(barHeight * u.scale)
+	return int((workspaceHeaderHeight + barHeight) * u.scale)
 }
 
 func (u *ui) timeWidth() float64 {
 	switch {
 	case u.area == nil:
 		return 0
-	case u.look.timeClosed:
+	case u.timelineFolded():
 		return timeClosed * u.scale
 	}
-	return math.Min(280*u.scale, math.Max(220*u.scale, float64(u.size.X)*0.18))
+	return math.Max(timeClosed*u.scale, math.Min(float64(u.size.X)-u.side()-100*u.scale, math.Min(280*u.scale, math.Max(220*u.scale, float64(u.size.X)*0.18))))
+}
+
+// On smaller workspaces the timeline folds automatically. Opening it takes the
+// place of the editor, without closing its tabs, drafts, or chat.
+func (u *ui) compactTimeline() bool {
+	return u.area != nil && float64(u.size.X)-u.side() < 1040*u.scale &&
+		(u.chatOpen || u.area.active != nil)
+}
+
+func (u *ui) timelineFolded() bool {
+	return u.area != nil && !u.area.timelineFocus && (u.look.timeClosed || u.compactTimeline())
+}
+
+func (u *ui) toggleTimeline() {
+	if u.area == nil {
+		return
+	}
+	if u.area.timelineFocus {
+		u.area.timelineFocus = false
+		u.look.timeClosed = true
+	} else if u.compactTimeline() {
+		u.area.timelineFocus = true
+	} else {
+		u.look.timeClosed = !u.look.timeClosed
+	}
+	u.fitNext, u.again = true, true
 }
 
 // paneWidth is the width of the chat, or of the editor that lies in the same place.
@@ -150,11 +178,12 @@ func (u *ui) paneWidth() float64 {
 		}
 		return math.Min(chatWidth*u.scale, float64(u.size.X)/2)
 	}
-	if !u.chatOpen && u.area.active == nil {
+	if u.area.timelineFocus || !u.chatOpen && u.area.active == nil {
 		return 0
 	}
-	least := 340 * u.scale
-	most := math.Max(least, float64(u.size.X)-u.timeWidth()-u.side()-240*u.scale)
+	available := float64(u.size.X) - u.timeWidth() - u.side()
+	most := math.Max(60*u.scale, available-math.Min(240*u.scale, available*0.30))
+	least := math.Min(340*u.scale, most)
 	want := math.Min(500*u.scale, float64(u.size.X)*0.3)
 	if u.look.wide {
 		want = most
@@ -177,7 +206,7 @@ func (u *ui) readOnly() bool { return u.pastOn() || u.brainOn || u.play != nil }
 
 // tendArea makes the area of the open board, or takes up the one that it had.
 func (u *ui) tendArea() {
-	if u.doc == nil || u.doc.root == "" || u.brainOn {
+	if u.doc == nil || u.doc.root == "" || u.brainOn || u.canvasOnly {
 		u.area = nil
 		return
 	}
@@ -326,9 +355,11 @@ func (u *ui) claudeState() string {
 }
 
 func (u *ui) topBar(gtx layout.Context) {
-	a, h := u.area, u.ceiling()
+	a, h := u.area, gtx.Dp(barHeight)
+	defer op.Offset(image.Pt(0, gtx.Dp(workspaceHeaderHeight))).Push(gtx.Ops).Pop()
 	defer clip.Rect{Max: image.Pt(u.size.X, h)}.Push(gtx.Ops).Pop()
-	paint.Fill(gtx.Ops, hex("#24292f"))
+	paint.Fill(gtx.Ops, hex("#f8f8fa"))
+	bar(gtx, 0, h-1, u.size.X, h, hex(workspaceBorder))
 	event.Op(gtx.Ops, &u.tags[12])
 	pointer.CursorDefault.Add(gtx.Ops)
 	x := gtx.Dp(14)
@@ -348,18 +379,20 @@ func (u *ui) topBar(gtx layout.Context) {
 			git = "⎇ " + f.Branch + " · " + git
 		}
 	}
-	word(name, 14, font.SemiBold, "#ffffff", gtx.Dp(200))
+	word(name, 14, font.SemiBold, workspaceInk, min(gtx.Dp(200), u.size.X/5))
 	x += gtx.Dp(14)
-	word(git, 12, font.Normal, paleInk, gtx.Dp(260))
-	x += gtx.Dp(24)
+	if u.size.X >= gtx.Dp(950) {
+		word(git, 12, font.Normal, muted, gtx.Dp(260))
+		x += gtx.Dp(24)
+	}
 	diff := a.active != nil && a.active.kind == 'd' && a.active.rev == "" && !u.chatOpen
 	for i, t := range []struct {
 		id, text, hint string
 		on             bool
 	}{{"area:board", tr("Canvas"), "", !diff && !u.mapOn()}, {"area:map", tr("Code map"), tr("Files, HTTP paths, data and how outside services connect"), u.mapOn()}, {"area:diff", tr("Changes"), tr("What changed since the last commit"), diff}} {
-		ink := paleInk
+		ink := muted
 		if t.on || u.clickable(t.id).Hovered() {
-			ink = "#ffffff"
+			ink = workspaceAccent
 		}
 		m := op.Record(gtx.Ops)
 		free := gtx
@@ -368,10 +401,10 @@ func (u *ui) topBar(gtx layout.Context) {
 		body := m.Stop()
 		size := image.Pt(d.Size.X+gtx.Dp(24), h)
 		at(gtx, x, 0, func() {
-			hit, _ := u.button(gtx, t.id, t.hint, size, hex("#24292f"), hex("#24292f"), func(gtx layout.Context) layout.Dimensions {
+			hit, _ := u.button(gtx, t.id, t.hint, size, hex("#f8f8fa"), hover, func(gtx layout.Context) layout.Dimensions {
 				at(gtx, gtx.Dp(12), (h-d.Size.Y)/2, func() { body.Add(gtx.Ops) })
 				if t.on {
-					bar(gtx, 0, h-gtx.Dp(3), size.X, h, hex("#2f81f7"))
+					bar(gtx, 0, h-gtx.Dp(3), size.X, h, hex(workspaceAccent))
 				}
 				return layout.Dimensions{Size: size}
 			})
@@ -395,21 +428,21 @@ func (u *ui) topBar(gtx layout.Context) {
 	m := op.Record(gtx.Ops)
 	in := gtx
 	in.Constraints = layout.Constraints{Max: image.Pt(max(gtx.Dp(60), min(gtx.Dp(340), u.size.X-x-gtx.Dp(60))), h)}
-	d := u.label(in, state, 12, font.Normal, "#c9d1d9")
+	d := u.label(in, state, 12, font.Normal, workspaceInk)
 	body := m.Stop()
 	size := image.Pt(d.Size.X+gtx.Dp(20), gtx.Dp(26))
 	at(gtx, u.size.X-size.X-gtx.Dp(14), (h-size.Y)/2, func() {
-		hit, _ := u.button(gtx, "area:claude", tr("Chat with Claude"), size, hex("#24292f"), hex("#24292f"), func(gtx layout.Context) layout.Dimensions {
-			edge := "#444c56"
+		hit, _ := u.button(gtx, "area:claude", tr("Chat with Claude"), size, hex("#ffffff"), hover, func(gtx layout.Context) layout.Dimensions {
+			edge := workspaceBorder
 			if u.clickable("area:claude").Hovered() {
-				edge = paleInk
+				edge = workspaceAccent
 			}
 			outlined(gtx, image.Rectangle{Max: size}, 6, 1, hex(edge))
 			at(gtx, gtx.Dp(10), (size.Y-d.Size.Y)/2, func() { body.Add(gtx.Ops) })
 			return layout.Dimensions{Size: size}
 		})
 		if hit {
-			u.openChat(!u.chatOpen)
+			u.openChat(!u.chatOpen || a.timelineFocus)
 		}
 	})
 }

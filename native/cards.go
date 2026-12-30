@@ -22,8 +22,8 @@ import (
 const chatWidth = 360
 
 var (
-	green  = hex("#2f9e44")
-	purple = hex("#9c36b5")
+	green  = hex(workspaceConfirmed)
+	purple = hex(workspaceAccent)
 	blue   = hex("#1971c2")
 )
 
@@ -32,7 +32,12 @@ const muted = "#868e96"
 var color0 color.NRGBA
 
 // right is the width of the panels at the right, in pixels; middle the centre of what is left for the board.
-func (u *ui) right() float64 { return u.paneWidth() + u.timeWidth() }
+func (u *ui) right() float64 {
+	if u.brainOn {
+		return u.brainInspectorWidth()
+	}
+	return u.paneWidth() + u.timeWidth()
+}
 
 // room is the width that is left for the board, less a margin.
 func (u *ui) room() int { return u.size.X - int(u.side()+u.right()+24*u.scale) }
@@ -255,7 +260,7 @@ func (u *ui) pills(gtx layout.Context, ps []pill) (int, layout.Dimensions) {
 		}
 		back := p.back
 		if p.on {
-			back, ink = chosen, "#5b5bd6"
+			back, ink = chosen, workspaceAccent
 		}
 		if p.off {
 			ink = "#ced4da"
@@ -471,7 +476,7 @@ func (u *ui) field(gtx layout.Context, id, hint string, lines int) (sent bool, d
 	r := image.Rectangle{Max: d.Size}
 	fill(gtx, r, 7, hex("#ffffff"))
 	if border := "#dee2e6"; gtx.Focused(e) {
-		outlined(gtx, r, 7, 1, hex("#9c36b5"))
+		outlined(gtx, r, 7, 1, hex(workspaceAccent))
 	} else {
 		outlined(gtx, r, 7, 1, hex(border))
 	}

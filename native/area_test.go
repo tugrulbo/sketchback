@@ -241,7 +241,7 @@ func TestSheetMouse(t *testing.T) {
 	spot := func(line, col int) f32.Point {
 		c := w.u.cellSizes[13]
 		i, cell := s.cellAt(w.u, place{line, col})
-		return f32.Pt(float32(float64(w.u.size.X)-w.u.right()+1+float64(int(3*c.w+0.99999)+20)+cell*c.w), float32(40+34+34)+float32(float64(i)*float64(c.h)-s.y+float64(c.h)/2))
+		return f32.Pt(float32(float64(w.u.size.X)-w.u.right()+1+float64(int(3*c.w+0.99999)+20)+cell*c.w), float32(w.u.ceiling()+34+34)+float32(float64(i)*float64(c.h)-s.y+float64(c.h)/2))
 	}
 	send := func(kind pointer.Kind, p f32.Point, d time.Duration) {
 		w.at += d
@@ -402,7 +402,7 @@ func TestCodeMap(t *testing.T) {
 	}
 	click := func(id string, mods key.Modifiers) {
 		s := c.spots[id]
-		p := f32.Pt(float32(260+s.x-c.x+50), float32(40+64+s.y-c.y+10))
+		p := f32.Pt(float32(w.u.side()+float64(s.x-c.x+50)), float32(float64(w.u.ceiling()+64)+s.y-c.y+10))
 		w.router.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: p, Time: w.at, Modifiers: mods}, pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: p, Time: w.at, Modifiers: mods})
 		w.settle()
 	}

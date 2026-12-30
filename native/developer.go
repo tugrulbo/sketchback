@@ -364,22 +364,58 @@ func (u *ui) developerPage(gtx layout.Context) {
 	size := image.Pt(u.size.X-x, u.size.Y-u.ceiling())
 	defer op.Offset(image.Pt(x, u.ceiling())).Push(gtx.Ops).Pop()
 	defer clip.Rect(image.Rectangle{Max: size}).Push(gtx.Ops).Pop()
-	paint.Fill(gtx.Ops, hex("#ffffff"))
+	paint.Fill(gtx.Ops, hex("#f8f8fa"))
 	event.Op(gtx.Ops, &u.tags[26])
 	pointer.CursorDefault.Add(gtx.Ops)
 	pad := gtx.Dp(24)
-	w := max(gtx.Dp(120), min(size.X-2*pad, gtx.Dp(1080)))
+	navWidth := 0
+	if size.X >= gtx.Dp(650) {
+		navWidth = gtx.Dp(216)
+	}
+	w := max(gtx.Dp(120), min(size.X-navWidth-2*pad, gtx.Dp(1080)))
 	head := &column{u: u, gtx: gtx, w: w, y: gtx.Dp(14)}
 	closed := false
-	at(gtx, pad, 0, func() {
-		closed = head.head(tr("Settings and status"), "#1e1e1e", "dev:close")
-		var ps []pill
-		for _, t := range devTabs {
-			ps = append(ps, pill{id: "dev:tab:" + t[0], text: tr(t[1]), on: d.tab == t[0]})
-		}
-		if hit := head.pills(ps...); hit >= 0 && devTabs[hit][0] != d.tab {
-			d.tab, u.sure = devTabs[hit][0], ""
+	selectTab := func(i int) {
+		if i >= 0 && devTabs[i][0] != d.tab {
+			d.tab, u.sure = devTabs[i][0], ""
 			d.poke()
+		}
+	}
+	if navWidth > 0 {
+		fill(gtx, image.Rect(0, 0, navWidth, size.Y), 0, hex("#ffffff"))
+		bar(gtx, navWidth-1, 0, navWidth, size.Y, hex(workspaceBorder))
+		at(gtx, gtx.Dp(16), gtx.Dp(18), func() {
+			c := &column{u: u, gtx: gtx, w: navWidth - gtx.Dp(32)}
+			c.text(tr("Settings"), 18, font.Bold, workspaceInk)
+			c.gap(12)
+			for i, t := range devTabs {
+				c.item(func(in layout.Context) layout.Dimensions {
+					back, ink := color0, workspaceInk
+					if d.tab == t[0] {
+						back, ink = chosen, workspaceAccent
+					}
+					size := image.Pt(c.w, in.Dp(36))
+					hit, dim := u.button(in, "dev:tab:"+t[0], tr(t[1]), size, back, hover, func(in layout.Context) layout.Dimensions {
+						at(in, in.Dp(12), in.Dp(9), func() { u.label(in, tr(t[1]), 13, font.Medium, ink) })
+						return layout.Dimensions{Size: size}
+					})
+					if hit {
+						selectTab(i)
+					}
+					return dim
+				})
+				c.gap(4)
+			}
+		})
+	}
+	at(gtx, navWidth+pad, 0, func() {
+		closed = head.head(tr("Settings and status"), workspaceInk, "dev:close")
+		if navWidth == 0 {
+			var ps []pill
+			for _, t := range devTabs {
+				ps = append(ps, pill{id: "dev:tab:" + t[0], text: tr(t[1]), on: d.tab == t[0]})
+			}
+			selectTab(head.pills(ps...))
 		}
 		if d.problem != "" {
 			head.box(hex("#fff5f5"), "#ffc9c9", 8, func(c *column) { c.text(d.problem, 12.5, font.Normal, "#c92a2a") })
@@ -389,14 +425,15 @@ func (u *ui) developerPage(gtx layout.Context) {
 		u.closeDeveloper()
 		return
 	}
-	paint.FillShape(gtx.Ops, hex("#ececf1"), clip.Rect(image.Rect(0, head.y, size.X, head.y+max(1, gtx.Dp(1)))).Op())
+	paint.FillShape(gtx.Ops, hex("#ececf1"), clip.Rect(image.Rect(navWidth, head.y, size.X, head.y+max(1, gtx.Dp(1)))).Op())
 	rows := u.developerRows(d)
 	if len(rows) == 0 && d.problem == "" {
 		rows = append(rows, func(c *column) { c.text(tr("Asking…"), 13, font.Normal, muted) })
 	}
-	at(gtx, 0, head.y+gtx.Dp(1), func() {
+	at(gtx, navWidth, head.y+gtx.Dp(1), func() {
 		gtx := gtx
-		gtx.Constraints = layout.Exact(image.Pt(size.X, max(0, size.Y-head.y-gtx.Dp(1))))
+		gtx.Constraints = layout.Exact(image.Pt(size.X-navWidth, max(0, size.Y-head.y-gtx.Dp(1))))
+		paint.FillShape(gtx.Ops, hex("#ffffff"), clip.Rect{Max: gtx.Constraints.Max}.Op())
 		u.listOf("dev:"+d.tab).Layout(gtx, len(rows), func(gtx layout.Context, i int) layout.Dimensions {
 			c := &column{u: u, gtx: gtx, w: w}
 			if i == 0 {
@@ -406,7 +443,7 @@ func (u *ui) developerPage(gtx layout.Context) {
 			if i == len(rows)-1 {
 				c.y += gtx.Dp(24)
 			}
-			return layout.Dimensions{Size: image.Pt(size.X, c.y)}
+			return layout.Dimensions{Size: image.Pt(size.X-navWidth, c.y)}
 		})
 	})
 }
@@ -757,7 +794,15 @@ func (u *ui) settingsForm(c *column) {
 	}
 	small(tr("Changes at once. Claude answers in the language you write in."))
 
-	devHeading("Claude", "")(c)
+	devHeading(tr("AI connection"), "")(c)
+	if u.doc != nil && c.pills(pill{id: "dev:connection", text: tr("Manage AI connection"), ink: workspaceAccent}) == 0 {
+		u.closeDeveloper()
+		u.leaveBrain()
+		u.openChat(true)
+		u.chat.gear = true
+		go u.loadSettings()
+		return
+	}
 	switch d.saved.KeySource {
 	case "env":
 		small(tr("The API key comes from the environment variable ANTHROPIC_API_KEY."))

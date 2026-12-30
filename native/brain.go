@@ -14,7 +14,9 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 )
 
 type badge struct {
@@ -111,6 +113,10 @@ func (u *ui) showBrain() {
 	u.closeCard()
 	u.stopTour()
 	u.brainOn, u.boardView, u.brainFit = true, u.view, true
+	u.brainPanelClosed = false
+	if u.doc != nil {
+		u.brainDetails = u.doc.id
+	}
 	u.again = true
 	u.poke()
 	go u.readBrain()
@@ -209,7 +215,7 @@ func (u *ui) tendMarks() {
 
 // brainBar tells what is shown, and leads back.
 func (u *ui) brainBar(gtx layout.Context) {
-	u.island(gtx, &u.tags[24], func(s image.Point) image.Point { return image.Pt(u.middle()-s.X/2, gtx.Dp(12)) }, func(gtx layout.Context) layout.Dimensions {
+	u.island(gtx, &u.tags[24], func(s image.Point) image.Point { return image.Pt(u.middle()-s.X/2, u.ceiling()+gtx.Dp(12)) }, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints = layout.Constraints{Max: image.Pt(max(gtx.Dp(200), u.room()), gtx.Dp(28))}
 		text := tr("✺ Brain · click a card to open its board")
 		if u.brainScene == nil {
@@ -225,6 +231,85 @@ func (u *ui) brainBar(gtx layout.Context) {
 			}
 		})
 		return layout.Dimensions{Size: image.Pt(x+d.Size.X, d.Size.Y)}
+	})
+}
+
+// The inspector reads the existing brain data: it never invents decisions or calls the AI.
+func (u *ui) brainInspectorWidth() float64 {
+	if !u.brainOn || u.brainPanelClosed || u.brain[u.brainDetails] == nil ||
+		float64(u.size.X)-u.side() < 830*u.scale {
+		return 0
+	}
+	return 300 * u.scale
+}
+
+func (u *ui) brainInspector(gtx layout.Context) {
+	if u.over {
+		if e := u.brainAt(u.mouse); e != nil {
+			if id, ok := strings.CutPrefix(e.ID, "bb:"); ok && u.brain[id] != nil {
+				u.brainDetails = id
+			}
+			if proof, _ := e.raw["proof"].(map[string]any); proof != nil {
+				if id, _ := proof["board"].(string); u.brain[id] != nil {
+					u.brainDetails = id
+				}
+			}
+		}
+	}
+	w := int(u.brainInspectorWidth())
+	b := u.brain[u.brainDetails]
+	if w == 0 || b == nil {
+		return
+	}
+	defer op.Offset(image.Pt(u.size.X-w, u.ceiling())).Push(gtx.Ops).Pop()
+	size := image.Pt(w, u.size.Y-u.ceiling())
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+	paint.Fill(gtx.Ops, hex("#ffffff"))
+	event.Op(gtx.Ops, &u.tags[24])
+	pointer.CursorDefault.Add(gtx.Ops)
+	bar(gtx, 0, 0, 1, size.Y, hex(workspaceBorder))
+	gtx.Constraints = layout.Exact(size)
+	u.scrolled(gtx, "brain:inspector", func(c *column) {
+		c.gap(10)
+		if c.head(tr("Board details"), workspaceInk, "brain:details:close") {
+			u.brainPanelClosed, u.brainFit, u.again = true, true, true
+			return
+		}
+		c.text(b.Title, 19, font.SemiBold, workspaceInk)
+		if m := b.Map; m != nil {
+			ink, status := muted, tr("not confirmed")
+			if m.Confirmed && !b.Stale {
+				ink, status = workspaceConfirmed, tr("confirmed")
+			}
+			c.text("● "+status, 12, font.SemiBold, ink)
+			c.gap(8)
+			if m.Summary != "" {
+				c.box(hex("#f6f5fc"), workspaceBorder, 10, func(c *column) {
+					c.title(tr("Summary"), workspaceInk)
+					c.text(m.Summary, 13, font.Normal, workspaceInk)
+				})
+			}
+			if len(m.Decisions) > 0 {
+				c.gap(12)
+				c.title(tr("Decisions"), workspaceInk)
+				for _, decision := range m.Decisions {
+					c.text("• "+decision, 13, font.Normal, workspaceInk)
+				}
+			}
+			if len(m.Open) > 0 || len(m.Unsure) > 0 {
+				c.gap(12)
+				c.title(tr("Open questions"), workspaceInk)
+				for _, question := range append(slices.Clone(m.Open), m.Unsure...) {
+					c.text("• "+question, 13, font.Normal, "#e8590c")
+				}
+			}
+		} else {
+			c.text(tr("not mapped"), 13, font.Normal, muted)
+		}
+		c.gap(12)
+		if c.pills(pill{id: "brain:details:open", text: tr("Open board"), back: purple}) == 0 {
+			u.goTo(b.ID)
+		}
 	})
 }
 
