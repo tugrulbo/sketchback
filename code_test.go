@@ -39,6 +39,13 @@ func TestCodeLink(t *testing.T) {
 	if got := store.ProjectRoot("demo"); got != repo {
 		t.Fatalf("root %q, want %q", got, repo)
 	}
+	// "add" means the same as "put"
+	if err := draw(Op{"op": "add", "element": map[string]any{"id": "added", "type": "rect", "w": 100.0, "h": 50.0, "code": filepath.ToSlash(file) + ":7"}}); err != nil {
+		t.Error("add: ", err)
+	}
+	if err := draw(Op{"op": "update", "id": "save", "props": map[string]any{"status": "later"}}); err == nil || !strings.Contains(err.Error(), "unknown status") {
+		t.Error("status: ", err)
+	}
 	// the second link with a relative path
 	if err := draw(Op{"op": "put", "element": map[string]any{"id": "load", "type": "rect", "w": 100.0, "h": 50.0, "code": "src/a.go:7"}}); err != nil {
 		t.Fatal(err)

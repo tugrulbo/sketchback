@@ -364,7 +364,7 @@ func boardTools(store *Store, hub *Hub, brain *Brain) []toolDef {
 				}
 				msg := fmt.Sprintf("applied · rev %d · source_version %s%s", d.Rev, d.Version, d.Note)
 				if len(d.Added) > 0 {
-					msg += " · eklenen: " + strings.Join(d.Added, ", ")
+					msg += " · added: " + strings.Join(d.Added, ", ")
 				}
 				if hub.ClientCount() == 0 {
 					msg += " · note: no window is open now, the user will see it when they open one"

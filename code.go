@@ -36,7 +36,7 @@ var lineRangeRe = regexp.MustCompile(`^(\d+)(?:-(\d+))?$`)
 func checkPlan(e Element) error {
 	if s, ok := e["status"]; ok {
 		if _, known := planStatus[fmt.Sprint(s)]; !known {
-			return fmt.Errorf("status %q bilinmiyor: todo | doing | done | blocked", fmt.Sprint(s))
+			return fmt.Errorf("unknown status %q: todo | doing | done | blocked", fmt.Sprint(s))
 		}
 	}
 	if c, ok := e["code"]; ok {
@@ -132,7 +132,7 @@ func (s *Store) linkCode(board string, ops []Op) error {
 	for _, op := range ops {
 		var e map[string]any
 		switch str(op, "op") {
-		case "put":
+		case "put", "add":
 			e, _ = op["element"].(map[string]any)
 		case "update":
 			e, _ = op["props"].(map[string]any)
