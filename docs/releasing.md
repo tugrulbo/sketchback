@@ -2,9 +2,9 @@
 
 ## Version and scope
 
-- The next planned release is **v1.1.0** (minor: new functionality and a redesigned workspace without a data-format break).
+- Patch for fixes, minor for new functionality without a data-format break, major for a break. The commands below use `vX.Y.Z` for the new version.
 - Use stable tags in the form `vMAJOR.MINOR.PATCH`. The tag is the version source; `update.go` receives `releaseTag` and `releaseRepo` at build time. Do not hardcode a release number in the application.
-- The `[1.1.0]` entry in `CHANGELOG.md` is prepared release notes, not an announcement that a binary is available.
+- Each version has its own `## [X.Y.Z]` entry in `CHANGELOG.md` and a link to its release at the end of that file. The release notes are taken from the entry, so it must be there before the tag.
 - Keep unrelated local changes out of a release unless they have been explicitly reviewed and included in the changelog.
 
 ## Before tagging
@@ -35,8 +35,8 @@ The release job runs only for a stable version tag after all checks pass. It ext
 Review and commit the intended files, then push the approved `main` commit. Once the main build is green, create and push a **new** annotated tag on that reviewed commit:
 
 ```powershell
-git tag -a v1.1.0 -m "Sketchback v1.1.0"
-git push origin v1.1.0
+git tag -a vX.Y.Z -m "Sketchback vX.Y.Z"
+git push origin vX.Y.Z
 ```
 
 Check Actions and the release assets afterwards, then verify the download link, the version command (`.\sketchback.exe version`), and the Pages deployment. If publishing fails, investigate the workflow before retrying. Do not move an already-published tag; fix the issue in a new patch version.

@@ -33,4 +33,5 @@ The [GitHub Releases page](https://github.com/tugrulbo/sketchback/releases) is t
 
 - Initial Windows release of Sketchback, with a native drawing window, board mapping, knowledge memory, code-linked plans, and a walkthrough.
 
+[1.1.0]: https://github.com/tugrulbo/sketchback/releases/tag/v1.1.0
 [1.0.0]: https://github.com/tugrulbo/sketchback/releases/tag/v1.0.0

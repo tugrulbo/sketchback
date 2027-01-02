@@ -28,7 +28,7 @@ and a shortcut to the AI connection. First-time users get an onboarding checklis
 |---|---|
 | ![AI conversation and permission card](docs/site/workspace-chat.png) | ![First-start walkthrough](docs/site/workspace-onboarding.png) |
 
-Screenshots are taken from the native application using example/test data. The source may be newer than the latest published Windows release.
+Screenshots are taken from the native application, version 1.1.0, using example data.
 
 ## What it does
 
