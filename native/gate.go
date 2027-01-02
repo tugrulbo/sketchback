@@ -75,7 +75,7 @@ func (u *ui) gateCard(gtx layout.Context) {
 			y = u.strip.Max.Y + gtx.Dp(10)
 		}
 		if len(g.Options) > 0 {
-			if y = u.size.Y - s.Y - gtx.Dp(64); len(u.doc.pencil) > 0 {
+			if y = u.size.Y - u.rise - s.Y - gtx.Dp(64); len(u.doc.pencil) > 0 {
 				y -= gtx.Dp(56) // above the bar of the suggestions
 			}
 		}
@@ -87,7 +87,7 @@ func (u *ui) gateCard(gtx layout.Context) {
 			w = gtx.Dp(600)
 		}
 		w = min(w, u.size.X-int(u.side()+u.right())-gtx.Dp(24))
-		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.bars-gtx.Dp(126)))}
+		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.rise-u.bars-gtx.Dp(126)))}
 		return u.scrolled(gtx, "gate", func(c *column) {
 			title := tr("Claude is waiting for your approval")
 			if len(g.Options) > 0 {

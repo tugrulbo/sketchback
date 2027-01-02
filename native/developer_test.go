@@ -46,7 +46,7 @@ func measured(w *testWindow) {
 func (w *testWindow) developer(tab string) {
 	w.Helper()
 	if w.u.dev == nil {
-		w.push("side:dev")
+		w.push("workspace:settings")
 	}
 	if tab != "settings" {
 		w.push("dev:tab:" + tab)

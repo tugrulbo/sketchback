@@ -240,7 +240,7 @@ func TestBrainBoard(t *testing.T) {
 	w.f.extra["GET /api/brain/scene"] = []any{card("bb:c", 0, 0, nil), card("bk:p:1", 0, 2000, nil), card("bg:p", 300, 0, nil), card("x", 600, 0, obj{"tip": "kanıt", "proof": obj{"board": "b", "elements": []any{"a"}}})}
 	before := w.u.view
 	open := func() {
-		w.push("side:brain")
+		w.push("workspace:brain")
 		w.soon("the brain", func() bool { return w.u.brainScene != nil && !w.u.brainFit })
 	}
 	open()
@@ -326,7 +326,7 @@ func TestSidebar(t *testing.T) {
 	if w.u.side() != 0 || w.has("board:b") {
 		t.Error("Ctrl+B does not close the list")
 	}
-	w.push("cmd:side")
+	w.push("workspace:sidebar")
 	if !w.has("board:b") {
 		t.Error("the button does not open the list")
 	}

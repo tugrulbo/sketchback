@@ -51,12 +51,7 @@ type grab struct {
 }
 
 func (u *ui) sideRows() []sideRow {
-	pending, asked := 0, 0
-	for _, b := range u.brain {
-		if b.needsMap() {
-			pending++
-		}
-	}
+	asked := 0
 	for _, r := range u.know.Rules {
 		if r.Confirmed == nil {
 			asked++
@@ -67,7 +62,7 @@ func (u *ui) sideRows() []sideRow {
 			asked++
 		}
 	}
-	rows := []sideRow{{kind: "new", text: tr("New board")}, {kind: "nav", id: "brain", text: tr("Brain"), count: pending}}
+	rows := []sideRow{{kind: "new", text: tr("New board")}}
 	if u.boardQuery() != "" {
 		rows = append(rows, sideRow{kind: "nav", id: "clear-search", text: tr("Clear search")})
 	}
@@ -77,13 +72,13 @@ func (u *ui) sideRows() []sideRow {
 	if b := u.know.Badges["review"]; b.Show {
 		rows = append(rows, sideRow{kind: "nav", id: "review", text: tr("Review"), count: b.Count})
 	}
-	rows = append(rows, sideRow{kind: "nav", id: "rules", text: tr("Rules"), count: asked}, sideRow{kind: "nav", id: "dev", text: tr("Settings")})
+	rows = append(rows, sideRow{kind: "nav", id: "rules", text: tr("Rules"), count: asked})
 	if u.update.news() {
 		rows = append(rows, sideRow{kind: "nav", id: "update", text: fmt.Sprintf(tr("New version %s"), bareVersion(u.update.Latest))})
 	}
 	for _, p := range u.projects {
 		query := u.boardQuery()
-		projectMatch := query == "" || strings.Contains(strings.ToLower(p.Title), query)
+		projectMatch := query == "" || strings.Contains(foldText(p.Title), query)
 		if !projectMatch && !slices.ContainsFunc(p.Boards, func(b boardInfo) bool { return u.matchesBoard(b, query) }) {
 			continue
 		}
@@ -260,6 +255,21 @@ func (u *ui) nameField(gtx layout.Context, r sideRow) layout.Dimensions {
 	return d
 }
 
+// badge draws a number whose right end is at x, and returns its width.
+func (u *ui) badge(gtx layout.Context, n, x, y int) int {
+	gtx.Constraints.Min = image.Point{}
+	m := op.Record(gtx.Ops)
+	d := u.label(gtx, fmt.Sprint(n), 11, font.SemiBold, "#862e9c")
+	body := m.Stop()
+	h := gtx.Dp(18)
+	w := max(h, d.Size.X+gtx.Dp(10))
+	at(gtx, x-w, y, func() {
+		fill(gtx, image.Rect(0, 0, w, h), 9, hex("#f3d9fa"))
+		at(gtx, (w-d.Size.X)/2, (h-d.Size.Y)/2, func() { body.Add(gtx.Ops) })
+	})
+	return w
+}
+
 func (u *ui) sideRow(gtx layout.Context, r sideRow) layout.Dimensions {
 	width, h, left := gtx.Constraints.Max.X, gtx.Dp(28), gtx.Dp(8)
 	top, size, weight, ink, back := 0, 13, font.Normal, "#343a40", color.NRGBA{}
@@ -271,11 +281,11 @@ func (u *ui) sideRow(gtx layout.Context, r sideRow) layout.Dimensions {
 		sign = "+"
 	case "nav":
 		id = "side:" + r.id
-		sign = map[string]string{"brain": "✺", "recall": "?", "review": "☑", "rules": "§", "dev": "⚙", "update": "↑", "clear-search": "×"}[r.id]
+		sign = map[string]string{"recall": "?", "review": "☑", "rules": "§", "update": "↑", "clear-search": "×"}[r.id]
 		if r.id == "update" {
 			ink, weight = "#862e9c", font.SemiBold
 		}
-		if u.dev != nil && r.id == "dev" || u.dev == nil && (r.id == "brain" && u.brainOn || r.id != "brain" && u.card == r.id) {
+		if u.dev == nil && u.card == r.id {
 			back = chosen
 		}
 	case "project":
@@ -329,15 +339,7 @@ func (u *ui) sideRow(gtx layout.Context, r sideRow) layout.Dimensions {
 				end -= gtx.Dp(24)
 			}
 			if r.kind == "nav" && r.count > 0 { // the badge
-				m := op.Record(gtx.Ops)
-				d := u.label(free, fmt.Sprint(r.count), 11, font.SemiBold, "#862e9c")
-				body := m.Stop()
-				w := max(gtx.Dp(18), d.Size.X+gtx.Dp(10))
-				end -= w
-				at(gtx, end, gtx.Dp(5), func() {
-					fill(gtx, image.Rect(0, 0, w, gtx.Dp(18)), 9, hex("#f3d9fa"))
-					at(gtx, (w-d.Size.X)/2, (gtx.Dp(18)-d.Size.Y)/2, func() { body.Add(gtx.Ops) })
-				})
+				end -= u.badge(free, r.count, end, gtx.Dp(5))
 			}
 			if b := r.info; b.needsMap() {
 				n := gtx.Dp(8)
@@ -411,20 +413,12 @@ func (u *ui) sideClick(r sideRow) {
 			u.list.Position.First, u.list.Position.Offset = 0, 0
 			return
 		}
-		if r.id == "dev" {
-			u.openDeveloper()
-			return
-		}
 		u.closeDeveloper()
 		if r.id == "update" {
 			u.updateOpen = !u.updateOpen
 			return
 		}
-		if r.id != "brain" {
-			u.openCard(r.id)
-		} else {
-			u.showBrain()
-		}
+		u.openCard(r.id)
 	case "project":
 		toggle(&u.look.Folded)
 		u.keepLook()

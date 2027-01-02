@@ -112,7 +112,7 @@ func (u *ui) sideCard(gtx layout.Context) {
 			wide = gtx.Dp(640)
 		}
 		w := max(gtx.Dp(160), min(wide, u.room()))
-		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.bars-gtx.Dp(80)))}
+		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.rise-u.bars-gtx.Dp(80)))}
 		return u.scrolled(gtx, "card:"+u.card, func(c *column) {
 			switch u.card {
 			case "recall":

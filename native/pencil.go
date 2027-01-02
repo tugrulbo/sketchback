@@ -282,15 +282,21 @@ func (u *ui) suggestionName(s *suggestion) (mark, name string) {
 const pencilInk = workspaceAccent
 
 func (u *ui) pencilBar(gtx layout.Context) {
-	if len(u.doc.pencil) == 0 {
+	was := u.pencilAt
+	defer func() { u.again = u.again || u.pencilAt != was }() // the card of the first start makes room for it
+	if u.pencilAt = (image.Rectangle{}); len(u.doc.pencil) == 0 {
 		return
 	}
 	text := fmt.Sprintf(tr("✎ %d suggestions from Claude · show"), len(u.doc.pencil))
 	if n := len(u.picked()); n > 0 {
 		text = fmt.Sprintf(tr("✎ %d suggestions you picked"), n)
 	}
-	r := u.island(gtx, &u.tags[4], func(s image.Point) image.Point {
-		return image.Pt(u.middle()-s.X/2, u.size.Y-s.Y-gtx.Dp(76))
+	u.pencilAt = u.island(gtx, &u.tags[4], func(s image.Point) image.Point {
+		x := u.middle() - s.X/2
+		if beside := u.startAt.Max.X + gtx.Dp(8); !u.startAt.Empty() && u.besideStart(gtx, s.X) {
+			x = max(x, beside)
+		}
+		return image.Pt(x, u.size.Y-u.rise-s.Y-gtx.Dp(76))
 	}, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints = layout.Constraints{Max: image.Pt(max(gtx.Dp(120), min(gtx.Dp(560), u.room())), gtx.Dp(110))}
 		hit, d := u.pills(gtx, []pill{{id: "pencil:look", text: text, hint: tr("Show the suggestions. Click one on the board to pick it (Shift: several)"), ink: pencilInk, plain: true},
@@ -308,7 +314,7 @@ func (u *ui) pencilBar(gtx layout.Context) {
 		}
 		return d
 	})
-	outlined(gtx, r, 10, 1, hex(pencilInk))
+	outlined(gtx, u.pencilAt, 10, 1, hex(pencilInk))
 }
 
 // suggestions lists every suggestion by name.
@@ -321,7 +327,7 @@ func (u *ui) suggestions(gtx layout.Context) {
 		return image.Pt(u.size.X-int(u.right())-s.X-gtx.Dp(12), max(u.bars+gtx.Dp(58), u.topEnd+gtx.Dp(8)))
 	}, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(300), 0))
-		gtx.Constraints.Max.Y = max(gtx.Dp(120), u.size.Y-max(u.bars+gtx.Dp(58), u.topEnd+gtx.Dp(8))-gtx.Dp(188))
+		gtx.Constraints.Max.Y = max(gtx.Dp(120), u.size.Y-max(u.bars+gtx.Dp(58), u.topEnd+gtx.Dp(8))-u.rise-gtx.Dp(188))
 		return u.scrolled(gtx, "suggestions", func(c *column) {
 			if c.head(fmt.Sprintf(tr("✎ Claude's suggestions · %d"), len(items)), pencilInk, "suggest:close") {
 				u.listClosed = true

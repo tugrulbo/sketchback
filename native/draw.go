@@ -487,24 +487,32 @@ func (p *painter) marks(o *list, e *element) {
 		p.at(o, m[0], e.W, 4.5, 12, true, hex("#ffffff"), "center")
 	}
 	t, ink := e.Cite, "#868e96"
-	if t == "" && e.Code != nil && e.Code.File != "" {
-		st, known := p.states[e.ID]
-		tail, l := "", e.Code.Lines
-		if tail, ink = st.tail(); known && st.Lines[0] > 0 {
-			l = st.Lines[:]
-		}
-		t = "</> " + path.Base(e.Code.File)
-		if len(l) > 0 {
-			t += fmt.Sprintf(":%d", l[0])
-			if len(l) > 1 && l[1] > l[0] {
-				t += fmt.Sprintf("-%d", l[1])
-			}
-		}
-		t += tail
+	if t == "" {
+		t, ink = p.codeMark(e)
 	}
 	if t != "" {
 		p.at(o, t, 0, e.H+15, 12, true, hex(or(e.CiteColor, ink)), "left")
 	}
+}
+
+// codeMark is what stands below an element that is linked to code: the file and its lines.
+func (p *painter) codeMark(e *element) (t, ink string) {
+	if e.Cite != "" || e.Code == nil || e.Code.File == "" {
+		return
+	}
+	st, known := p.states[e.ID]
+	tail, l := "", e.Code.Lines
+	if tail, ink = st.tail(); known && st.Lines[0] > 0 {
+		l = st.Lines[:]
+	}
+	t = "</> " + path.Base(e.Code.File)
+	if len(l) > 0 {
+		t += fmt.Sprintf(":%d", l[0])
+		if len(l) > 1 && l[1] > l[0] {
+			t += fmt.Sprintf("-%d", l[1])
+		}
+	}
+	return t + tail, ink
 }
 
 // dim: a dimension line with its value (scene.js dimGeometry, render.js drawDim).

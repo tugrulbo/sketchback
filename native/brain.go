@@ -234,6 +234,40 @@ func (u *ui) brainBar(gtx layout.Context) {
 	})
 }
 
+// brainRest is how long the mouse rests on a card until its details show: on the way
+// to the panel it passes over others, which must not take the place of the chosen one.
+const brainRest = 300 * time.Millisecond
+
+func (u *ui) tendBrainDetails(gtx layout.Context) {
+	over := ""
+	if u.over {
+		if e := u.brainAt(u.mouse); e != nil {
+			if id, ok := strings.CutPrefix(e.ID, "bb:"); ok && u.brain[id] != nil {
+				over = id
+			}
+			if proof, _ := e.raw["proof"].(map[string]any); proof != nil {
+				if id, _ := proof["board"].(string); u.brain[id] != nil {
+					over = id
+				}
+			}
+		}
+	}
+	if over == u.brainDetails {
+		over = ""
+	}
+	if over != u.brainOver {
+		u.brainOver, u.brainOverAt = over, gtx.Now
+	}
+	if over == "" {
+		return
+	}
+	if due := u.brainOverAt.Add(brainRest); gtx.Now.Before(due) {
+		gtx.Execute(op.InvalidateCmd{At: due})
+		return
+	}
+	u.brainDetails, u.brainOver, u.again = over, "", true
+}
+
 // The inspector reads the existing brain data: it never invents decisions or calls the AI.
 func (u *ui) brainInspectorWidth() float64 {
 	if !u.brainOn || u.brainPanelClosed || u.brain[u.brainDetails] == nil ||
@@ -244,18 +278,7 @@ func (u *ui) brainInspectorWidth() float64 {
 }
 
 func (u *ui) brainInspector(gtx layout.Context) {
-	if u.over {
-		if e := u.brainAt(u.mouse); e != nil {
-			if id, ok := strings.CutPrefix(e.ID, "bb:"); ok && u.brain[id] != nil {
-				u.brainDetails = id
-			}
-			if proof, _ := e.raw["proof"].(map[string]any); proof != nil {
-				if id, _ := proof["board"].(string); u.brain[id] != nil {
-					u.brainDetails = id
-				}
-			}
-		}
-	}
+	u.tendBrainDetails(gtx)
 	w := int(u.brainInspectorWidth())
 	b := u.brain[u.brainDetails]
 	if w == 0 || b == nil {

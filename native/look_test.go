@@ -238,7 +238,7 @@ func TestLookBrain(t *testing.T) {
 	w.now = w.now.Add(time.Second)
 	shoot("b-tour")
 	w.key(key.NameEscape, 0)
-	w.push("cmd:side")
+	w.push("workspace:sidebar")
 	shoot("b-side-closed")
 }
 
@@ -268,7 +268,7 @@ func TestLookTrial(t *testing.T) {
 	shoot("t-rules")
 	w.push("card:close")
 	start := time.Now()
-	w.push("side:brain")
+	w.push("workspace:brain")
 	w.soon("the brain", func() bool { return u.brainScene != nil && !u.brainFit })
 	t.Log("brain ", time.Since(start), len(u.brainEls), " elements")
 	shoot("t-brain")

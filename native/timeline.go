@@ -443,7 +443,14 @@ func (u *ui) banner(gtx layout.Context) {
 		s += " · " + a.note
 	}
 	r := u.island(gtx, &u.tags[19], func(s image.Point) image.Point {
-		return image.Pt(u.middle()-s.X/2, u.size.Y-s.Y-gtx.Dp(20))
+		y := u.size.Y - gtx.Dp(20)
+		if !u.toolsAt.Empty() {
+			y = u.toolsAt.Min.Y - gtx.Dp(8)
+			if !u.pencilAt.Empty() {
+				y = u.pencilAt.Min.Y - gtx.Dp(8)
+			}
+		}
+		return image.Pt(u.middle()-s.X/2, y-s.Y)
 	}, func(gtx layout.Context) layout.Dimensions {
 		room := max(gtx.Dp(180), u.size.X-int(u.side()+u.right())-gtx.Dp(40))
 		h := gtx.Dp(28)

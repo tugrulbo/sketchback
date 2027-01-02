@@ -293,6 +293,10 @@ func (u *ui) press(ev pointer.Event) {
 			u.act = &action{kind: h.kind, h: *h, el: e, box: e.bounds(u.measure), before: before}
 			return
 		}
+		if e := u.codeMarkAt(p); e != nil {
+			u.openMark(e)
+			return
+		}
 		if hit := u.top(p); hit != nil {
 			if shift {
 				if u.sel[hit.ID] {
@@ -1010,7 +1014,7 @@ func (u *ui) cursor() pointer.Cursor {
 			}
 			return pointer.CursorNorthEastSouthWestResize
 		}
-		if u.foldAt(p) != nil {
+		if u.foldAt(p) != nil || u.codeMarkAt(p) != nil {
 			return pointer.CursorPointer
 		}
 		if u.top(p) != nil {

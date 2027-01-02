@@ -299,12 +299,7 @@ func (u *ui) topButtons(gtx layout.Context) {
 		ps = append(ps, pill{id: "chat:open", text: "Claude", hint: tr("Chat with Claude"), ink: pencilInk, plain: true})
 	}
 	r := u.island(gtx, &u.tags[8], func(s image.Point) image.Point {
-		x := u.size.X - int(u.right()) - s.X - gtx.Dp(12)
-		y := u.ceiling() + gtx.Dp(12)
-		if x < u.toolsEnd+gtx.Dp(8) {
-			y = u.bars + gtx.Dp(8)
-		}
-		return image.Pt(x, y)
+		return image.Pt(u.size.X-int(u.right())-s.X-gtx.Dp(12), u.bars)
 	}, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(420), gtx.Dp(28))}
 		hit, d := u.pills(gtx, ps)
@@ -327,10 +322,7 @@ func (u *ui) topButtons(gtx layout.Context) {
 		}
 		return d
 	})
-	u.topEnd, u.stripTop = r.Max.Y, 0
-	if r.Min.Y > u.bars || u.toolsEnd == 0 { // the strip stays below the actions when drawing tools are at the bottom
-		u.stripTop = r.Max.Y + gtx.Dp(8)
-	}
+	u.topEnd, u.stripTop = r.Max.Y, r.Max.Y+gtx.Dp(8)        // the strip stays below these actions
 	if u.strip.Max.X > u.size.X-int(u.right())-gtx.Dp(372) { // it reaches the cards on the right
 		u.topEnd = max(u.topEnd, u.strip.Max.Y)
 	}
@@ -394,7 +386,7 @@ func (u *ui) mapCard(gtx layout.Context) {
 		return image.Pt(u.size.X-int(u.right())-s.X-gtx.Dp(12), u.topEnd+gtx.Dp(8))
 	}, func(gtx layout.Context) layout.Dimensions {
 		w := max(gtx.Dp(160), min(gtx.Dp(348), u.room()))
-		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.topEnd-gtx.Dp(90)))}
+		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.rise-u.topEnd-gtx.Dp(90)))}
 		return u.scrolled(gtx, "map", func(c *column) {
 			title := tr("How I read it")
 			switch {

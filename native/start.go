@@ -45,13 +45,23 @@ func (u *ui) leftCard(gtx layout.Context) image.Point {
 	return image.Pt(int(u.side())+gtx.Dp(12), max(u.bars, u.strip.Max.Y)+gtx.Dp(8))
 }
 
+// besideStart: something this wide at the bottom fits to the right of the card.
+func (u *ui) besideStart(gtx layout.Context, width int) bool {
+	return u.startAt.Max.X+gtx.Dp(8)+width <= u.size.X-int(u.right())-gtx.Dp(12)
+}
+
 func (u *ui) startCard(gtx layout.Context) {
-	if !u.startShown() {
+	if u.startAt = (image.Rectangle{}); !u.startShown() {
 		return
 	}
-	u.island(gtx, &u.tags[27], func(image.Point) image.Point { return u.leftCard(gtx) }, func(gtx layout.Context) layout.Dimensions {
+	u.startAt = u.island(gtx, &u.tags[27], func(image.Point) image.Point { return u.leftCard(gtx) }, func(gtx layout.Context) layout.Dimensions {
 		w := max(gtx.Dp(160), min(gtx.Dp(276), u.room()))
-		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.bars-gtx.Dp(90)))}
+		end := u.size.Y - u.rise - gtx.Dp(70)
+		u.startAt.Max.X = u.leftCard(gtx).X + w + gtx.Dp(8)
+		if !u.pencilAt.Empty() && !u.besideStart(gtx, u.pencilAt.Dx()) {
+			end = u.pencilAt.Min.Y - gtx.Dp(16)
+		}
+		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), end-u.leftCard(gtx).Y))}
 		return u.scrolled(gtx, "start", func(c *column) {
 			if c.head(tr("Start here"), workspaceAccent, "start:close") {
 				u.startClosed, u.again = true, true

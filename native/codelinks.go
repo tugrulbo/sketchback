@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -75,6 +76,36 @@ type linkedCode struct {
 		Start int      `json:"start"`
 		Lines []string `json:"lines"`
 	} `json:"parts"`
+}
+
+// codeMarkAt finds the element whose mark (the file below it) lies here; only a project with a code folder can open it.
+func (u *ui) codeMarkAt(p pt) *element {
+	if u.doc == nil || u.doc.root == "" || u.top(p) != nil {
+		return nil
+	}
+	hidden := folded(u.doc.els, u.measure)
+	for i := len(u.doc.els) - 1; i >= 0; i-- {
+		e := u.doc.els[i]
+		if t, _ := u.p.codeMark(e); t != "" && !hidden[e.ID] {
+			_, width := u.p.text.line(t, true)
+			if p[0] >= e.X && p[0] <= e.X+width*12 && p[1] >= e.Y+e.H+5 && p[1] <= e.Y+e.H+25 {
+				return e
+			}
+		}
+	}
+	return nil
+}
+
+// openMark shows the code of this element in the Develop mode.
+func (u *ui) openMark(e *element) {
+	u.choose(e.ID)
+	u.lastPress = -time.Hour // the board moves below the mouse: a second click is not a double click on it
+	if u.area == nil {
+		u.switchWorkspace("develop")
+	}
+	if u.area != nil {
+		u.area.last = "" // it opens again, even if it was the last one
+	}
 }
 
 func (u *ui) openLinked(id string) {

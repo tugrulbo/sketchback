@@ -73,7 +73,9 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
 
 The shared workspace header (`native/workspace.go`) switches Canvas, Brain and Develop modes, provides board search
 (including mapped summaries and decisions in Brain), and shows AI readiness. Canvas hides developer panes without
-discarding tabs or drafts. The drawing toolbar moves to the bottom when there is room; the brain has a contextual
+discarding tabs or drafts; switching keeps the zoom and the middle of the board. The drawing toolbar is always
+at the bottom, beside the zoom bar or above it where both do not fit; a click on the file name below a box opens it
+in Develop; the brain has a contextual
 board detail inspector, settings use vertical navigation on wider windows, and first start is a three-step guide.
 On smaller workspaces the timeline folds automatically; opening it temporarily hides the editor or chat without
 discarding tabs, drafts or messages. Empty boards offer drawing, shape and AI actions; chat starters only fill the

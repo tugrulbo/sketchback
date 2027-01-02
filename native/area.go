@@ -159,15 +159,17 @@ func (u *ui) toggleTimeline() {
 	if u.area == nil {
 		return
 	}
-	if u.area.timelineFocus {
-		u.area.timelineFocus = false
-		u.look.timeClosed = true
-	} else if u.compactTimeline() {
-		u.area.timelineFocus = true
-	} else {
-		u.look.timeClosed = !u.look.timeClosed
-	}
-	u.fitNext, u.again = true, true
+	u.keepMiddle(func() {
+		if u.area.timelineFocus {
+			u.area.timelineFocus = false
+			u.look.timeClosed = true
+		} else if u.compactTimeline() {
+			u.area.timelineFocus = true
+		} else {
+			u.look.timeClosed = !u.look.timeClosed
+		}
+	})
+	u.again = true
 }
 
 // paneWidth is the width of the chat, or of the editor that lies in the same place.
@@ -346,6 +348,10 @@ func (u *ui) followSelection() {
 func (u *ui) claudeState() string {
 	t := u.taskOn(u.doc.id)
 	switch {
+	case t == nil && u.settings == nil:
+		return tr("checking…")
+	case t == nil && !u.aiConnected():
+		return tr("not connected")
 	case t == nil:
 		return tr("ready")
 	case len(t.Perms) > 0:
@@ -389,7 +395,7 @@ func (u *ui) topBar(gtx layout.Context) {
 	for i, t := range []struct {
 		id, text, hint string
 		on             bool
-	}{{"area:board", tr("Canvas"), "", !diff && !u.mapOn()}, {"area:map", tr("Code map"), tr("Files, HTTP paths, data and how outside services connect"), u.mapOn()}, {"area:diff", tr("Changes"), tr("What changed since the last commit"), diff}} {
+	}{{"area:board", tr("Board"), "", !diff && !u.mapOn()}, {"area:map", tr("Code map"), tr("Files, HTTP paths, data and how outside services connect"), u.mapOn()}, {"area:diff", tr("Changes"), tr("What changed since the last commit"), diff}} {
 		ink := muted
 		if t.on || u.clickable(t.id).Hovered() {
 			ink = workspaceAccent

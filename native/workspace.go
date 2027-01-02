@@ -2,6 +2,7 @@ package main
 
 // The shared desktop shell. Modes change what is visible, not the stored board.
 import (
+	"fmt"
 	"image"
 	"strings"
 
@@ -49,8 +50,40 @@ func (u *ui) switchWorkspace(mode string) {
 	u.finishTyping()
 	u.stopTour()
 	u.leaveBrain()
-	u.canvasOnly = mode == "canvas"
-	u.fitNext, u.again = true, true
+	u.tendArea() // the panels that the view belongs to, which the brain had hidden
+	u.keepMiddle(func() {
+		u.canvasOnly = mode == "canvas"
+		u.tendArea()
+	})
+	u.again = true
+}
+
+// modeHint says what the name of the mode does not.
+func (u *ui) modeHint(mode string) string {
+	if n := u.pendingMaps(); mode == "brain" && n > 0 && !u.brainOn {
+		return fmt.Sprintf(tr("Boards that Claude has not mapped yet: %d"), n)
+	}
+	if mode == "develop" && (u.doc == nil || u.doc.root == "") {
+		return tr("Link a code folder to this project first.")
+	}
+	return ""
+}
+
+func (u *ui) pendingMaps() (n int) {
+	for _, b := range u.brain {
+		if b.needsMap() {
+			n++
+		}
+	}
+	return
+}
+
+// keepMiddle changes the panels around the board: what was in the middle stays there, at the same zoom.
+func (u *ui) keepMiddle(change func()) {
+	x, y := u.middle(), u.ceiling()
+	change()
+	u.view.x += float64(u.middle() - x)
+	u.view.y += float64(u.ceiling()-y) / 2
 }
 
 func (u *ui) workspaceHeader(gtx layout.Context) {
@@ -100,7 +133,10 @@ func (u *ui) workspaceHeader(gtx layout.Context) {
 			ink = muted
 		}
 		at(gtx, x, gtx.Dp(8), func() {
-			hit, _ := u.button(gtx, "workspace:"+tab.id, tab.title, image.Pt(tabWidth, h-gtx.Dp(16)), back, hover, func(in layout.Context) layout.Dimensions {
+			hit, _ := u.button(gtx, "workspace:"+tab.id, u.modeHint(tab.id), image.Pt(tabWidth, h-gtx.Dp(16)), back, hover, func(in layout.Context) layout.Dimensions {
+				if n := u.pendingMaps(); tab.id == "brain" && n > 0 {
+					u.badge(in, n, tabWidth-in.Dp(3), in.Dp(2))
+				}
 				return centered(in, func(in layout.Context) layout.Dimensions {
 					return u.label(in, tab.title, 13, font.SemiBold, ink)
 				})
@@ -113,7 +149,12 @@ func (u *ui) workspaceHeader(gtx layout.Context) {
 	end := width - gtx.Dp(8)
 	if end-tabsX-3*tabWidth >= n {
 		at(gtx, end-n, (h-n)/2, func() {
-			if u.symbol(gtx, "workspace:settings", "⚙", tr("Settings"), n) {
+			hint := tr("Settings")
+			if u.dev != nil {
+				fill(gtx, image.Rect(0, 0, n, n), 6, chosen)
+				hint = "" // it would cover the button that closes the page
+			}
+			if u.symbol(gtx, "workspace:settings", "⚙", hint, n) {
 				if u.dev == nil {
 					u.openDeveloper()
 				} else {
@@ -157,13 +198,20 @@ func (u *ui) workspaceHeader(gtx layout.Context) {
 
 func (u *ui) boardQuery() string {
 	if e := u.editors["workspace:search"]; e != nil {
-		return strings.ToLower(strings.TrimSpace(e.Text()))
+		return foldText(e.Text())
 	}
 	return ""
 }
 
+// foldText is a key for comparing, as in knowledge.go of the server: case, the Turkish i/ı and differences in spaces do not count.
+var foldLetters = strings.NewReplacer("İ", "i", "I", "i", "ı", "i")
+
+func foldText(s string) string {
+	return strings.ToLower(foldLetters.Replace(strings.Join(strings.Fields(s), " ")))
+}
+
 func (u *ui) matchesBoard(b boardInfo, query string) bool {
-	contains := func(s string) bool { return strings.Contains(strings.ToLower(s), query) }
+	contains := func(s string) bool { return strings.Contains(foldText(s), query) }
 	if contains(b.Title) {
 		return true
 	}

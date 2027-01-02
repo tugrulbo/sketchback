@@ -155,16 +155,15 @@ func (u *ui) toolbar(gtx layout.Context) {
 	n := gtx.Dp(38)
 	step := n + gtx.Dp(2)
 	fits := max(3, min(len(tools), (u.size.X-int(u.side()+u.right())-gtx.Dp(24))/step)) // in one row
-	bottom := fits == len(tools) && u.room() >= gtx.Dp(800)
-	r := u.island(gtx, &u.tags[0], func(s image.Point) image.Point {
-		y := u.ceiling() + gtx.Dp(12)
-		x := u.middle() - s.X/2
-		if bottom {
-			y = u.size.Y - s.Y - gtx.Dp(12)
-			// Keep the drawing tools clear of the zoom/export controls.
-			x = min(u.size.X-int(u.right())-s.X-gtx.Dp(12), max(x, int(u.side())+gtx.Dp(294)))
+	// The tools are at the bottom in every mode: beside the zoom bar, or above it where both do not fit.
+	u.toolsAt = u.island(gtx, &u.tags[0], func(s image.Point) image.Point {
+		x, y := u.middle()-s.X/2, u.size.Y-s.Y-gtx.Dp(12)
+		left, most := int(u.side())+gtx.Dp(12+zoomBarWidth+8), u.size.X-int(u.right())-s.X-gtx.Dp(12)
+		if left <= most {
+			return image.Pt(min(most, max(x, left)), y)
 		}
-		return image.Pt(x, y)
+		u.rise = s.Y
+		return image.Pt(x, y-gtx.Dp(zoomBarHeight+8))
 	}, func(gtx layout.Context) layout.Dimensions {
 		for i, t := range tools {
 			o := op.Offset(image.Pt(i%fits*step, i/fits*step)).Push(gtx.Ops)
@@ -191,14 +190,13 @@ func (u *ui) toolbar(gtx layout.Context) {
 		}
 		return layout.Dimensions{Size: image.Pt(fits*step-gtx.Dp(2), (len(tools)+fits-1)/fits*step-gtx.Dp(2))}
 	})
-	u.hintAt, u.toolsEnd = image.Pt((r.Min.X+r.Max.X)/2, r.Max.Y+gtx.Dp(8)), r.Max.X
-	if bottom {
-		u.toolsEnd = 0
-		u.hintAt.Y = r.Min.Y - gtx.Dp(8)
-	} else {
-		u.bars = r.Max.Y
-	}
 }
+
+// The zoom bar with its edge: six buttons of 30 and the percentage.
+const (
+	zoomBarWidth  = 6*30 + 48 + 8
+	zoomBarHeight = 30 + 8
+)
 
 func (u *ui) zoombar(gtx layout.Context) {
 	n := gtx.Dp(30)
@@ -206,7 +204,7 @@ func (u *ui) zoombar(gtx layout.Context) {
 		return image.Pt(int(u.side())+gtx.Dp(12), u.size.Y-s.Y-gtx.Dp(12))
 	}, func(gtx layout.Context) layout.Dimensions {
 		x := 0
-		for _, b := range [][3]string{{"side", "menu", tr("List of boards (Ctrl+B)")}, {"undo", "undo", tr("Undo (Ctrl+Z)")}, {"redo", "redo", tr("Redo (Ctrl+Y)")}, {"zoomOut", "minus", tr("Zoom out (Ctrl+-)")},
+		for _, b := range [][3]string{{"undo", "undo", tr("Undo (Ctrl+Z)")}, {"redo", "redo", tr("Redo (Ctrl+Y)")}, {"zoomOut", "minus", tr("Zoom out (Ctrl+-)")},
 			{"zoomReset", "", tr("Back to 100% (Ctrl+0)")}, {"zoomIn", "plus", tr("Zoom in (Ctrl++)")}, {"fit", "fit", tr("Show everything (Shift+1)")},
 			{"export", "export", tr("Export: PNG, SVG, page to share, Mermaid")}} {
 			if u.readOnly() && (b[0] == "undo" || b[0] == "redo" || b[0] == "export") {
@@ -415,7 +413,7 @@ func (u *ui) panel(gtx layout.Context) {
 	}
 	u.island(gtx, &u.tags[2], func(image.Point) image.Point { return image.Pt(int(u.side())+gtx.Dp(12), u.bars+gtx.Dp(12)) }, func(gtx layout.Context) layout.Dimensions {
 		width := gtx.Dp(196)
-		gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, max(gtx.Dp(120), u.size.Y-u.bars-gtx.Dp(92)))}
+		gtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, max(gtx.Dp(120), u.size.Y-u.rise-u.bars-gtx.Dp(92)))}
 		return u.panelList.Layout(gtx, len(rows), func(gtx layout.Context, i int) layout.Dimensions {
 			return layout.Inset{Left: 6, Right: 6, Top: 4, Bottom: 6}.Layout(gtx, rows[i])
 		})
@@ -584,8 +582,8 @@ func (u *ui) messages(gtx layout.Context) {
 	u.trackMouse(gtx)
 	u.bubble(gtx, u.hint, func(s image.Point) image.Point {
 		p := image.Pt(u.mouseAt.X-s.X/2, u.mouseAt.Y+gtx.Dp(20))
-		if half := u.toolsEnd - u.hintAt.X; u.mouseAt.Y < u.hintAt.Y && u.mouseAt.X > u.hintAt.X-half && u.mouseAt.X < u.toolsEnd {
-			p = image.Pt(u.hintAt.X-s.X/2, u.hintAt.Y) // below the toolbar
+		if u.mouseAt.In(u.toolsAt) {
+			p.Y = u.toolsAt.Min.Y - s.Y - gtx.Dp(8) // above the toolbar
 		} else if p.Y+s.Y > u.size.Y {
 			p.Y = u.mouseAt.Y - s.Y - gtx.Dp(12)
 		}

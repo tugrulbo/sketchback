@@ -81,13 +81,15 @@ type ui struct {
 	clicks          map[string]*widget.Clickable
 	tags            [32]bool // where islands lie: they keep clicks from the board
 	headerTag       bool
-	canvasOnly      bool // hide developer panels without losing their open tabs
-	toolsEnd        int  // right end of the toolbar
-	cardsLeft       int  // left end of the cards at the right: suggestions, map
-	topEnd          int  // lower end of the buttons at the top right
-	bars            int  // lower end of the toolbar
+	canvasOnly      bool            // hide developer panels without losing their open tabs
+	toolsAt         image.Rectangle // the toolbar at the bottom; empty while it is not shown
+	rise            int             // how much higher the bars at the bottom reach when the toolbar has to lie above the zoom bar
+	startAt         image.Rectangle // the card of the first start
+	pencilAt        image.Rectangle // the bar of the suggestions
+	cardsLeft       int             // left end of the cards at the right: suggestions, map
+	topEnd          int             // lower end of the buttons at the top right
+	bars            int             // where the cards at the top begin
 	hint            string
-	hintAt          image.Point // below the toolbar
 	mouseAt         image.Point
 	toast           string
 	toastEnd        time.Time
@@ -147,6 +149,8 @@ type ui struct {
 	brainEls         []*element
 	brainDetails     string // board whose decisions are displayed in the brain inspector
 	brainPanelClosed bool
+	brainOver        string    // board whose card the mouse is on, until its details show
+	brainOverAt      time.Time // since then
 	boardView        view
 	marks            []string // elements that were asked for, on the board marksOn
 	marksOn          string
@@ -418,7 +422,7 @@ func (u *ui) frame(gtx layout.Context) {
 		u.gateBadges(gtx)
 	}
 	u.sidebar(gtx)
-	u.bars = u.ceiling() + gtx.Dp(12)
+	u.bars, u.toolsAt, u.rise = u.ceiling()+gtx.Dp(12), image.Rectangle{}, 0
 	if u.mapOn() {
 		u.codePane(gtx)
 	}

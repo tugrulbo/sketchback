@@ -112,7 +112,7 @@ func (u *ui) askCard(gtx layout.Context) {
 		return image.Pt(max(int(u.side())+gtx.Dp(8), x), u.bars+gtx.Dp(12))
 	}, func(gtx layout.Context) layout.Dimensions {
 		w := max(gtx.Dp(200), min(gtx.Dp(480), u.room()))
-		pad, most := gtx.Dp(8), max(gtx.Dp(200), u.size.Y-u.bars-gtx.Dp(80))
+		pad, most := gtx.Dp(8), max(gtx.Dp(200), u.size.Y-u.rise-u.bars-gtx.Dp(80))
 		sent, hit := false, -1
 		m := op.Record(gtx.Ops)
 		foot := &column{u: u, gtx: gtx, w: w - 2*pad}

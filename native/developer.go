@@ -395,7 +395,7 @@ func (u *ui) developerPage(gtx layout.Context) {
 						back, ink = chosen, workspaceAccent
 					}
 					size := image.Pt(c.w, in.Dp(36))
-					hit, dim := u.button(in, "dev:tab:"+t[0], tr(t[1]), size, back, hover, func(in layout.Context) layout.Dimensions {
+					hit, dim := u.button(in, "dev:tab:"+t[0], "", size, back, hover, func(in layout.Context) layout.Dimensions {
 						at(in, in.Dp(12), in.Dp(9), func() { u.label(in, tr(t[1]), 13, font.Medium, ink) })
 						return layout.Dimensions{Size: size}
 					})

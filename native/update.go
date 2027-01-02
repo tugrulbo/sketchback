@@ -49,7 +49,7 @@ func (u *ui) updateCard(gtx layout.Context) {
 	}
 	u.island(gtx, &u.tags[29], func(image.Point) image.Point { return u.leftCard(gtx) }, func(gtx layout.Context) layout.Dimensions {
 		w := max(gtx.Dp(160), min(gtx.Dp(276), u.room()))
-		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.bars-gtx.Dp(90)))}
+		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(120), u.size.Y-u.rise-u.bars-gtx.Dp(90)))}
 		return u.scrolled(gtx, "update", func(c *column) {
 			if c.head(fmt.Sprintf(tr("Sketchback %s is out"), bareVersion(v.Latest)), "#862e9c", "update:close") {
 				u.updateOpen = false

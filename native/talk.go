@@ -234,7 +234,11 @@ func (u *ui) talkCard(gtx layout.Context) {
 		return
 	}
 	u.island(gtx, &u.tags[23], func(s image.Point) image.Point {
-		return image.Pt(u.size.X-int(u.right())-s.X-gtx.Dp(12), u.size.Y-s.Y-gtx.Dp(20))
+		p := image.Pt(u.size.X-int(u.right())-s.X-gtx.Dp(12), u.size.Y-s.Y-gtx.Dp(20))
+		if u.toolsAt.Max.X+gtx.Dp(8) > p.X && !u.toolsAt.Empty() {
+			p.Y = u.toolsAt.Min.Y - s.Y - gtx.Dp(8)
+		}
+		return p
 	}, func(gtx layout.Context) layout.Dimensions {
 		w := max(gtx.Dp(160), min(gtx.Dp(340), u.room()))
 		gtx.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, max(gtx.Dp(160), u.size.Y/2))}
