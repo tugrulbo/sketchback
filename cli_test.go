@@ -60,9 +60,15 @@ func cliTestAgent(t *testing.T) (*Agent, string) {
 		t.Fatal(err)
 	}
 	agent := NewAgent(store.dir, store, store.hub, brain, nil)
-	cliInfo() // let the first check finish, then put in the fake one
+	// A check that is still running would put the real Claude Code, or none, in the place of the fake one.
+	cliInfo()
 	exe, _ := os.Executable()
 	cliState.mu.Lock()
+	for cliState.checking {
+		cliState.mu.Unlock()
+		time.Sleep(5 * time.Millisecond)
+		cliState.mu.Lock()
+	}
 	cliState.info, cliState.at = CLIInfo{Found: true, Path: exe, LoggedIn: true, Checked: true}, time.Now().Add(time.Hour)
 	cliState.mu.Unlock()
 	t.Cleanup(func() {
