@@ -120,6 +120,7 @@ type ui struct {
 	sending     string // the board that waits to be read
 	mapOpen     bool
 	mapBoard    string
+	mapWanted   string // the board whose map card opens when it arrives
 	mapSeen     string // the map the user has seen
 	mapKnown    bool   // the brain has told about this board
 	mapError    string
@@ -158,6 +159,7 @@ type ui struct {
 	card             string // the card that is open: ask | code | recall | review | rules
 	cardError        string
 	cardBusy         bool
+	row              approvalRow
 	sure             string // the line that asks before it goes
 	editing          string
 	quiz             *quiz

@@ -366,7 +366,14 @@ type cardBadge struct {
 	Count int  `json:"count,omitempty"`
 }
 
-// cardBadges Review: facts waiting for approval + facts to look at again + boards that could be archived;
+// approvable: "correct" is the only answer the map still needs. A map with a question is answered on its own board.
+func approvable(bb BrainBoard) bool {
+	m := bb.Map
+	return m != nil && !m.Confirmed && !bb.Stale && !bb.Archived && !bb.Asked && bb.ID != exampleBoard &&
+		len(m.Replies)+len(m.Unsure)+len(m.Order)+len(m.openConflicts()) == 0
+}
+
+// cardBadges Review: facts waiting for approval + facts to look at again + maps to approve + boards that could be archived;
 // Recall: questions of boards not in the archive, counting those that are due.
 func cardBadges(v BrainView, now time.Time) map[string]cardBadge {
 	var review, recall cardBadge
@@ -378,6 +385,9 @@ func cardBadges(v BrainView, now time.Time) map[string]cardBadge {
 		}
 		for _, b := range p.Boards {
 			if b.Archivable {
+				review.Count++
+			}
+			if b.Approvable {
 				review.Count++
 			}
 			if b.Map == nil {

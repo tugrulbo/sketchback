@@ -137,22 +137,22 @@ func (b *Brain) AddReplies(board string, replies []Reply) error {
 	return nil
 }
 
-// ConfirmMap: the user said "you got it right".
-func (b *Brain) ConfirmMap(board string, mapped time.Time) error {
+// ConfirmMap: the user said "you got it right". It gives the time of the approval, which takes it back (UnconfirmMap).
+func (b *Brain) ConfirmMap(board string, mapped time.Time) (time.Time, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	m := b.data.Boards[board]
 	if m == nil {
-		return errors.New(tr("this board has no map yet"))
+		return time.Time{}, errors.New(tr("this board has no map yet"))
 	}
 	b.store.mu.Lock()
 	defer b.store.mu.Unlock()
 	current := b.store.boards[board]
 	if current == nil || m.stale(current.versionLocked()) || !m.Mapped.Equal(mapped) {
-		return ErrStaleMap
+		return time.Time{}, ErrStaleMap
 	}
 	if len(m.openConflicts()) > 0 {
-		return errors.New(tr("first pick which side of the contradiction holds"))
+		return time.Time{}, errors.New(tr("first pick which side of the contradiction holds"))
 	}
 	now := time.Now()
 	if !m.Confirmed {
@@ -164,6 +164,28 @@ func (b *Brain) ConfirmMap(board string, mapped time.Time) error {
 			m.Links[i].Confirmed = &now
 		}
 	}
+	b.changedLocked()
+	return now, nil
+}
+
+// UnconfirmMap takes back the approval given at that time. Links confirmed before it stay confirmed.
+func (b *Brain) UnconfirmMap(board string, mapped, confirmed time.Time) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	m := b.data.Boards[board]
+	if m == nil {
+		return errors.New(tr("this board has no map yet"))
+	}
+	if !m.Mapped.Equal(mapped) {
+		return ErrStaleMap
+	}
+	m.Confirmed, m.Links = false, slices.Clone(m.Links)
+	for i, l := range m.Links {
+		if l.Confirmed != nil && l.Confirmed.Equal(confirmed) {
+			m.Links[i].Confirmed = nil
+		}
+	}
+	b.store.signals.unconfirmed(board, confirmed)
 	b.changedLocked()
 	return nil
 }

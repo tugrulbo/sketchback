@@ -52,7 +52,7 @@ func (u *ui) openCard(name string) {
 }
 
 func (u *ui) closeCard() {
-	u.card, u.cardError, u.sure, u.editing, u.quiz, u.ask = "", "", "", "", nil, nil
+	u.card, u.cardError, u.sure, u.editing, u.quiz, u.ask, u.row = "", "", "", "", nil, nil, approvalRow{}
 	for id := range u.editors {
 		if strings.HasPrefix(id, "card:") {
 			delete(u.editors, id)
@@ -405,7 +405,7 @@ func doubtful(f *fact) bool { return f.Confirmed != nil && f.Changed != nil }
 func settled(f *fact) bool  { return f.Confirmed != nil && f.Changed == nil }
 
 func (p *projectBrain) waiting() int {
-	return len(p.pick(proposed)) + len(p.pick(doubtful)) + len(p.idle())
+	return len(p.pick(proposed)) + len(p.pick(doubtful)) + len(p.approvals()) + len(p.idle())
 }
 
 func (u *ui) factBox(c *column, p *projectBrain, f *fact, text, where, yes, no string) {
@@ -481,6 +481,7 @@ func (u *ui) reviewCard(c *column) {
 			u.factBox(c, p, f, f.Text, titles(f), tr("Yes, learn it"), tr("No"))
 		}
 	}
+	u.approvalPart(c, p)
 	if old := p.idle(); len(old) > 0 {
 		c.title(tr("Not opened for a long time"), muted)
 		for _, b := range old {

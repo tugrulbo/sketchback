@@ -323,6 +323,17 @@ func (s *signalBook) newest() []signal {
 	return out
 }
 
+// unconfirmed: the user took back an approval; a slip is not a reaction.
+func (s *signalBook) unconfirmed(board string, at time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := len(s.list)
+	s.list = slices.DeleteFunc(s.list, func(x signal) bool { return x.Kind == "confirm" && x.Board == board && !x.Time.Before(at) })
+	if len(s.list) != n {
+		s.changedLocked()
+	}
+}
+
 func (s *signalBook) remove(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

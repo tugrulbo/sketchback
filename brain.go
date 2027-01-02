@@ -126,7 +126,26 @@ func NewBrain(dir string, store *Store, hub *Hub) (*Brain, error) {
 		b.seedRulesLocked()
 		b.changedLocked()
 	}
+	b.versionOldMaps()
 	return b, nil
+}
+
+// versionOldMaps gives the maps from before source_version the version of their drawing if the board did not change after the map.
+// Without it they count as out of date for ever and could not be approved. When in doubt the map stays out of date.
+func (b *Brain) versionOldMaps() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.store.mu.Lock()
+	defer b.store.mu.Unlock()
+	changed := false
+	for id, m := range b.data.Boards {
+		if board := b.store.boards[id]; board != nil && m.SourceVersion == "" && !board.Updated.After(m.Mapped) {
+			m.SourceVersion, changed = board.versionLocked(), true
+		}
+	}
+	if changed {
+		b.changedLocked()
+	}
 }
 
 func (b *Brain) writeLocked() {
@@ -335,6 +354,7 @@ type BrainBoard struct {
 	Idle       int  `json:"idle"`                 // days since it was last touched
 	Faded      bool `json:"faded,omitempty"`      // faded: not used for a long time
 	Archivable bool `json:"archivable,omitempty"` // archiving is suggested
+	Approvable bool `json:"approvable,omitempty"` // its map waits for the user's "correct" on the Review card (review.go)
 	Archived   bool `json:"archived,omitempty"`
 }
 
@@ -459,6 +479,7 @@ func (b *Brain) view() BrainView {
 				}
 			}
 			b.ageLocked(&bb)
+			bb.Approvable = approvable(bb)
 			bp.Boards = append(bp.Boards, bb)
 		}
 		v.Projects = append(v.Projects, bp)

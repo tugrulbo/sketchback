@@ -112,6 +112,13 @@ func (f *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" {
 			f.posts = append(f.posts, r.Method+" "+r.URL.Path+" "+string(body))
 		}
+		if answer, ok := v.(func() (int, any)); ok { // one that changes the server
+			code, v := answer()
+			if w.WriteHeader(code); v != nil {
+				reply(v)
+			}
+			return
+		}
 		reply(v)
 		return
 	}

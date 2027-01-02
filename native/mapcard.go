@@ -70,6 +70,7 @@ type boardBrain struct {
 	Idle       int           `json:"idle"` // days
 	Faded      bool          `json:"faded"`
 	Archivable bool          `json:"archivable"`
+	Approvable bool          `json:"approvable"` // its map waits on the Review card
 	Archived   bool          `json:"archived"`
 }
 
@@ -116,7 +117,8 @@ func (u *ui) newMap() {
 		u.mapKnown = u.mapKnown || u.info() != nil
 		return
 	}
-	u.mapOpen = u.mapBoard == u.doc.idOrNone() && mapped != "" && u.mapKnown
+	u.mapOpen = mapped != "" && (u.mapBoard == u.doc.idOrNone() && u.mapKnown || u.mapWanted == u.doc.idOrNone())
+	u.mapWanted = ""
 	u.mapBoard, u.mapSeen, u.mapKnown, u.mapError, u.picks = u.doc.idOrNone(), mapped, u.info() != nil, "", map[string]string{}
 	for id := range u.editors {
 		if strings.HasPrefix(id, "map:") {

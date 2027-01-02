@@ -47,7 +47,8 @@ func mapCurrent(t *testing.T, brain *Brain, in mapBoardIn) ([]Reply, error) {
 }
 
 func confirmCurrent(brain *Brain, board string) error {
-	return brain.ConfirmMap(board, brain.data.Boards[board].Mapped)
+	_, err := brain.ConfirmMap(board, brain.data.Boards[board].Mapped)
+	return err
 }
 
 func TestMappingLoop(t *testing.T) {
@@ -174,7 +175,7 @@ func TestMapUsesReadDrawingVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	fresh, stale := brain.BoardMapFor(board, v.DrawingVersion)
-	if stale || confirm(original.Mapped) != http.StatusConflict || confirm(fresh.Mapped) != http.StatusNoContent {
+	if stale || confirm(original.Mapped) != http.StatusConflict || confirm(fresh.Mapped) != http.StatusOK {
 		t.Fatal("only the current displayed map should be confirmable")
 	}
 }

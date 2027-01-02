@@ -2,6 +2,13 @@
 
 The [GitHub Releases page](https://github.com/tugrulbo/sketchback/releases) is the source of truth for published builds. A version listed here may be in preparation; it is not available for download until its release is published.
 
+## [1.2.0]
+
+### Review
+
+- The Review card shows the maps that wait for your approval one by one, with everything they say: confirm, put off, correct on the board, or look at the drawing. The last approval can be undone.
+- Maps from early versions whose drawing did not change since can be approved again; before, they always counted as out of date.
+
 ## [1.1.0]
 
 ### Workspace

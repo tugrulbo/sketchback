@@ -148,6 +148,7 @@ func main() {
 	mux.HandleFunc("DELETE /api/boards/{id}/chat", api.resetChat)
 	mux.HandleFunc("POST /api/boards/{id}/map", api.mapBoard)
 	mux.HandleFunc("POST /api/boards/{id}/map/confirm", api.confirmMap)
+	mux.HandleFunc("POST /api/boards/{id}/map/unconfirm", api.unconfirmMap)
 	mux.HandleFunc("POST /api/boards/{id}/recall/{question}", api.answerRecall)
 	mux.HandleFunc("POST /api/boards/{id}/archive", api.archive)
 	mux.HandleFunc("POST /api/projects/{id}/review", api.review)
@@ -665,14 +666,38 @@ func (a *API) confirmMap(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	if err := a.brain.ConfirmMap(r.PathValue("id"), in.Mapped); errors.Is(err, ErrStaleMap) {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+	at, err := a.brain.ConfirmMap(r.PathValue("id"), in.Mapped)
+	if mapRefused(w, err) {
 		return
-	} else if err != nil {
+	}
+	writeJSON(w, http.StatusOK, map[string]time.Time{"confirmed": at})
+}
+
+func (a *API) unconfirmMap(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Mapped    time.Time `json:"mapped"`
+		Confirmed time.Time `json:"confirmed"`
+	}
+	if err := readJSON(r, 1<<12, &in); err != nil {
 		writeErr(w, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	if !mapRefused(w, a.brain.UnconfirmMap(r.PathValue("id"), in.Mapped, in.Confirmed)) {
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// mapRefused answers an approval that could not be done; 409: the board or the map changed meanwhile.
+func mapRefused(w http.ResponseWriter, err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, ErrStaleMap):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+	default:
+		writeErr(w, err)
+	}
+	return true
 }
 
 func (a *API) answerRecall(w http.ResponseWriter, r *http.Request) {

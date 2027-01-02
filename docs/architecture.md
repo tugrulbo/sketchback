@@ -49,7 +49,7 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
   no model. `order.go` "Which comes first?". `knowledge.go` links and contradictions. `proof.go` where on a board a link was drawn.
 - `example.go` the example board of the first start: a drawing, a suggestion in pencil, a walkthrough. Made only when there is no project;
   nothing is learned from it (`signals.go`, `review.go` skip `exampleBoard`). The window shows its "Start here" card there (`native/start.go`).
-- `recall.go` questions at growing intervals. `review.go` facts that repeat, boards that fade. `rules.go` rules the user approved.
+- `recall.go` questions at growing intervals. `review.go` facts that repeat, boards that fade, maps that wait for "correct" (`approvable`). `rules.go` rules the user approved.
   `glossary.go` the user's own terms. `signals.go` reactions to Claude's work, `skills.go` skills made from them.
 
 **Code of a project** (no model either)
@@ -69,7 +69,7 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
 - **Claude:** `chat.go`, `gate.go`, `mapcard.go`, `pencil.go`, `ask.go`, `tour.go`, `talk.go`, `voice.go`, `arrive.go`, `helpers.go`, `order.go`.
 - **Project area:** `area.go` file tree, `pane.go` tabs, `sheet.go` and `script.go` editor, `timeline.go`, `codeview.go` code map,
   `codelinks.go`.
-- **The rest:** `sidebar.go` list of boards, `brain.go`, `sidecards.go` recall, review and rules, `developer.go` Settings,
+- **The rest:** `sidebar.go` list of boards, `brain.go`, `sidecards.go` recall, review and rules, `approval.go` maps approved one by one on the Review card, `developer.go` Settings,
   `export.go` PNG, SVG, page to share, `locale.go`, `lone.go` one window per server, `windows.go` calls to Windows,
   `update.go` the card of a new version. `backup.go` the Backup part of the settings.
 
