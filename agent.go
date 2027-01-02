@@ -316,6 +316,13 @@ func (a *Agent) View(board string) (ChatView, error) {
 	return ChatView{Display: shown, Running: running, Permissions: permissions.list(board)}, nil
 }
 
+// busy: Claude is working on some board.
+func (a *Agent) busy() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.runs) > 0
+}
+
 // Reset starts a new chat; the old one is not deleted, it moves to chats/archive/.
 func (a *Agent) Reset(board string) error {
 	a.mu.Lock()

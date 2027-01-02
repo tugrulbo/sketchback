@@ -71,6 +71,20 @@ func main() {
 	// Soft memory limit: near it the garbage collector runs more often (budget: ≤ 20 MB when idle).
 	debug.SetMemoryLimit(24 << 20)
 
+	// A restore asked for before the restart: the parts change places now, while nothing has been read yet (backup.go).
+	if restored, err := applyRestore(dataDir); err != nil {
+		if *appMode {
+			tellError(err.Error())
+		}
+		log.Fatal(err)
+	} else if restored != nil {
+		setLanguage(storedLanguage(dataDir))
+		log.Printf("restored from %s: %v %s", restored.File, restored.OK, restored.Error)
+		if !restored.OK && *appMode {
+			showError(tr("The backup could not be restored; your data is as it was:\n") + restored.Error)
+		}
+	}
+
 	hub := NewHub()
 	modelDir = filepath.Join(dataDir, "models")
 	store, err := NewStore(dataDir, hub)
@@ -171,6 +185,12 @@ func main() {
 	stopping := make(chan struct{})
 	var stopOnce sync.Once
 	stop := func() { stopOnce.Do(func() { close(stopping) }) }
+	var again atomic.Bool
+	api.restart = func() { again.Store(true); stop() }
+	mux.HandleFunc("GET /api/backup", api.getBackup)
+	mux.HandleFunc("POST /api/backup", api.makeBackup)
+	mux.HandleFunc("POST /api/backup/check", api.checkBackup)
+	mux.HandleFunc("POST /api/backup/restore", api.restoreBackup)
 	mux.HandleFunc("POST /api/quit", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(quitHeader) != "quit" {
 			http.Error(w, "not a quit request", http.StatusBadRequest)
@@ -210,6 +230,14 @@ func main() {
 	brain.Flush()
 	removeTray()
 	log.Printf("Sketchback closed")
+	if again.Load() { // the very last thing: nothing of this program writes to the data any more
+		if err := startAgain(); err != nil {
+			log.Printf("Sketchback could not be started again: %v", err)
+			if *appMode {
+				tellError(tr("Sketchback closed but could not open again; open it from its icon:\n") + err.Error())
+			}
+		}
+	}
 }
 
 func isDir(path string) bool {
@@ -271,6 +299,7 @@ type API struct {
 	agent *Agent
 
 	update   *updater
+	restart  func()     // closes the program and opens it again (backup.go)
 	sessions func() int // number of open MCP sessions
 }
 

@@ -13,6 +13,10 @@ The [GitHub Releases page](https://github.com/tugrulbo/sketchback/releases) is t
 - AI conversation with a multi-line composer, starter prompts that do not send automatically, refreshed messages and permission cards.
 - Settings category navigation and direct access to connection controls; guided first start with progress based on completed actions.
 
+### Backup
+
+- Settings → Backup puts all projects, boards and the brain into one file, without the API key, and restores it. The data from before a restore is kept.
+
 ### Working with Claude
 
 - Plan-approved parallel helpers for larger work, with their progress shown on the board.

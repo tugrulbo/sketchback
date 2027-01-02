@@ -71,7 +71,7 @@ func TestSettingsPage(t *testing.T) {
 		defer w.f.Unlock()
 		return strings.Join(w.f.posts, "\n")
 	}
-	w.u.listOf("dev:settings").Position.BeforeEnd, w.u.listOf("dev:settings").Position.Offset = true, 400
+	w.u.listOf("dev:settings").Position.BeforeEnd, w.u.listOf("dev:settings").Position.Offset = true, 620
 	w.push("dev:save")
 	if d := w.u.dev; !d.bad || !strings.Contains(d.note, "1, 3, 7") || strings.Contains(saves(), "PUT /api/settings") {
 		t.Fatalf("a word was taken as a number: %q", d.note)

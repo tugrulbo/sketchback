@@ -286,7 +286,8 @@ func (x *exported) page(now time.Time) string {
 
 // outlets are the ways out of the window; tests put their own in their place.
 type outlets struct {
-	file    func(owner uintptr, name, ext, kind string) string // "" when cancelled
+	file    func(owner uintptr, name, ext, kind string) string  // "" when cancelled
+	open    func(owner uintptr, title, kind, ext string) string // "" when cancelled
 	picture func(image.Image)
 	text    func(string)
 	close   func(owner uintptr)

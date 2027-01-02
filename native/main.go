@@ -197,7 +197,7 @@ func newUI(base string) (*ui, error) {
 	u := &ui{c: newClient(base), id: "native-" + newID(), wake: make(chan struct{}, 1), images: map[string]image.Image{}, models: map[string]*mesh{}, broken: map[string]bool{},
 		clicks: map[string]*widget.Clickable{}, icons: map[string]paint.ImageOp{}, view: view{z: 1}, scale: 1, tool: "select", style: newStyle(), sel: map[string]bool{}, lastPress: -time.Hour,
 		lit: map[string]bool{}, litNext: map[string]bool{}, picks: map[string]string{}, editors: map[string]*widget.Editor{}, scrolls: map[string]*widget.List{}, areas: map[string]*workspace{}, look: newLook(),
-		out: outlets{file: saveDialog, picture: writePicture, text: writeClipboard, close: closeWindow, sure: askYes}}
+		out: outlets{file: saveDialog, open: openOne, picture: writePicture, text: writeClipboard, close: closeWindow, sure: askYes}}
 	u.list.Axis, u.panelList.Axis = layout.Vertical, layout.Vertical
 	u.chatList.Axis, u.chatList.ScrollToEnd = layout.Vertical, true
 	u.p = &painter{text: t, images: func(src string) image.Image { return u.images[src] }, models: func(src string) *mesh { return u.models[src] }}

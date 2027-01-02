@@ -18,6 +18,8 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
 - `app.go` running as a program (`-app`, `-background`): one instance, opens the window, log file. `home.go` where `data/` is, `relPath` (sees through the short names of Windows),
   daily backup of the brain. `tray_windows.go`, `icon.go` tray icon.
 - `install.go` `install`, `uninstall`, `quit`. `plugins.go` the default Claude Code plugins.
+- `backup.go` one file with everything but the API key, and the way back: the file is unpacked beside the data, the program starts itself again and the parts
+  change places before anything is read. The data from before is kept; an interrupted restore is undone at the next start.
 - `locale.go` languages. `memory*.go` gives memory back to Windows when idle. `tuning.go` periods that can be set.
 - `update.go` asks GitHub once a day for a newer release (only a program built by a release, `releaseTag`). After the user presses Update it
   fetches the zip, compares it with the sha256 GitHub gives, tries the new program and installs it; when a step fails the old one stays.
@@ -69,7 +71,7 @@ Claude in the app ────────┘   (API, or the Claude Code CLI)
   `codelinks.go`.
 - **The rest:** `sidebar.go` list of boards, `brain.go`, `sidecards.go` recall, review and rules, `developer.go` Settings,
   `export.go` PNG, SVG, page to share, `locale.go`, `lone.go` one window per server, `windows.go` calls to Windows,
-  `update.go` the card of a new version.
+  `update.go` the card of a new version. `backup.go` the Backup part of the settings.
 
 The shared workspace header (`native/workspace.go`) switches Canvas, Brain and Develop modes, provides board search
 (including mapped summaries and decisions in Brain), and shows AI readiness. Canvas hides developer panes without
@@ -98,7 +100,7 @@ data/settings.json                  API key, model, language, periods
 data/chats/                         chats inside the app
 data/history/                       who changed what and when, for the timeline
 data/usage.json, signals.json, harness.json, routes.json, plugins.json   figures and small memories
-data/backups/                       brain, last 14 days
+data/backups/                       brain, last 14 days; the data from before a restore, last 3
 ```
 
 ## Elements

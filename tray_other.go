@@ -8,3 +8,4 @@ func runTray(open, quit func()) {}
 func removeTray() {}
 
 func showError(text string) {}
+func tellError(text string) {}

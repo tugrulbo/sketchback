@@ -113,7 +113,7 @@ The release archive name remains `sketchback-windows.zip` so existing installati
 
 ## Your data
 
-- Everything is in `data/` beside the program: `brain.json`, one JSON file per board, pictures. Copy the folder to back it up.
+- Everything is in `data/` beside the program: `brain.json`, one JSON file per board, pictures. Settings → Backup puts all of it into one file (without the API key) and brings it back.
 - The server listens on this computer only (`127.0.0.1:4321`) and refuses requests from web pages.
 - What leaves the computer: what you ask Claude, sent by Claude Code or to the Anthropic API; and, when Claude draws research
   with sources, a request to each source page to check the quote (can be switched off with `no_source_check` in

@@ -49,6 +49,7 @@ type developer struct {
 	suggest, pencil, flow, visit, helpers, updates bool
 	note                                           string
 	bad                                            bool
+	backup                                         backupSection // acts at once, "Save" has nothing to do with it
 
 	// what Claude sees
 	source, project string
@@ -244,6 +245,7 @@ func (u *ui) openDeveloper() {
 	u.dev = &developer{tab: devTabs[0][0], wake: make(chan struct{}, 1), open: map[string]bool{}, source: "brain"}
 	u.again = true
 	go u.watchServer(u.dev)
+	go u.loadBackup(u.dev)
 }
 
 func (u *ui) closeDeveloper() {
@@ -793,6 +795,8 @@ func (u *ui) settingsForm(c *column) {
 		u.chooseLanguage(d.saved.Languages[hit])
 	}
 	small(tr("Changes at once. Claude answers in the language you write in."))
+
+	u.backupForm(c)
 
 	devHeading(tr("AI connection"), "")(c)
 	if u.doc != nil && c.pills(pill{id: "dev:connection", text: tr("Manage AI connection"), ink: workspaceAccent}) == 0 {

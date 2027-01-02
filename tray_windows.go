@@ -183,8 +183,11 @@ func trayMenu(wnd uintptr) uintptr {
 }
 
 // showError tells the user what went wrong: the program has no console.
-func showError(text string) {
-	go user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(wide(text))), uintptr(unsafe.Pointer(wide(tr("Sketchback")))), 0x10)
+func showError(text string) { go tellError(text) }
+
+// tellError waits until the user has closed the message: for when the program is about to end.
+func tellError(text string) {
+	user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(wide(text))), uintptr(unsafe.Pointer(wide(tr("Sketchback")))), 0x10)
 }
 
 // removeTray removes the icon (otherwise it stays after the program closed until the mouse passes over it).

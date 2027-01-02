@@ -865,14 +865,18 @@ func (s *Store) scheduleSaveLocked(b *Board) {
 // Flush writes all delayed board writes to disk at once (when closing).
 func (s *Store) Flush() {
 	s.mu.Lock()
+	s.flushLocked()
+	s.mu.Unlock()
+	s.signals.flush()
+}
+
+func (s *Store) flushLocked() {
 	for _, b := range s.boards {
 		if b.saveTimer != nil && b.saveTimer.Stop() {
 			b.saveTimer = nil
 			_ = s.saveLocked(b)
 		}
 	}
-	s.mu.Unlock()
-	s.signals.flush()
 }
 
 func (s *Store) saveLocked(b *Board) error {

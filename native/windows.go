@@ -349,6 +349,24 @@ type openFileName struct {
 	flagsEx     uint32
 }
 
+// openOne lets the user choose one file; empty when cancelled.
+func openOne(owner uintptr, title, kind, ext string) string {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	coInitialize.Call(0, 2)
+	defer coUninitialize.Call()
+	filter := utf16.Encode([]rune(kind + "\x00*." + ext + "\x00\x00"))
+	caption, _ := syscall.UTF16PtrFromString(title)
+	buf := make([]uint16, 1<<12)
+	f := openFileName{owner: owner, filter: &filter[0], file: &buf[0], maxFile: uint32(len(buf)), caption: caption,
+		flags: 0x80000 | 0x1000 | 0x8 | 0x4} // explorer, must exist, keep the folder, no "read-only"
+	f.size = uint32(unsafe.Sizeof(f))
+	if ok, _, _ := getOpenFileName.Call(uintptr(unsafe.Pointer(&f))); ok == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf)
+}
+
 // openDialog lets the user choose pictures and models; empty when cancelled.
 func openDialog(owner uintptr) (out []string) {
 	runtime.LockOSThread()
