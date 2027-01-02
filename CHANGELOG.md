@@ -21,13 +21,13 @@ The [GitHub Releases page](https://github.com/tugrulbo/sketchback/releases) is t
 
 - Plan-approved parallel helpers for larger work, with their progress shown on the board.
 - Questions that help establish the order of steps when a drawing is ambiguous.
+- Click the file name below a box that is linked to code to open that line in Develop.
 - First-start example board and a walkthrough to learn the drawing and approval flow.
 
 ### Installation and updates
 
 - Stable release builds can check for new versions and download a verified update after the user approves it.
-- Release packaging retains the `sketchback-windows.zip` name and the executable names used by existing installations.
-- Refresh the project website and README with native workspace screenshots and current installation instructions.
+- Coming from 1.0.0, which could not update itself: run `.\sketchback.exe quit`, unpack `sketchback-windows.zip` over the same folder and run `.\sketchback.exe install`. Your boards and the brain in `data` stay.
 
 ## [1.0.0]
 
